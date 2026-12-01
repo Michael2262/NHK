@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
-/// <summary>依 Actor ID 播放 UI 插圖。跑條滿格後保留 0.8 秒，瞬間歸零再通知完成。</summary>
+/// <summary>依 Actor ID 播放 UI 插圖。跑條依刷新節奏顯示滿格後保留 0.8 秒，瞬間歸零再通知完成。</summary>
 [DisallowMultipleComponent]
 public sealed class InsertCGActor : MonoBehaviour
 {
@@ -13,6 +13,8 @@ public sealed class InsertCGActor : MonoBehaviour
     {
         public string imageID;
         public Sprite sprite;
+        [Tooltip("選填。暫停時顯示這張圖，續播時恢復 Sprite；未指定時保留原圖。")]
+        public Sprite pauseSprite;
         public UnityEvent onComplete = new UnityEvent();
     }
 
@@ -38,6 +40,8 @@ public sealed class InsertCGActor : MonoBehaviour
     private double duration;
     private double lastRefreshTime;
     private double? fullSince;
+    private double pausedAt;
+    public bool IsPaused { get; private set; }
     private bool groupVisible;
     private bool groupInteractable;
     private bool groupBlocksRaycasts;
@@ -85,11 +89,28 @@ public sealed class InsertCGActor : MonoBehaviour
     private void OnDisable()
     {
         if (Find(actorID) == this) actors.Remove(actorID);
+        // 停用會結束暫停，避免再次啟用時殘留暫停圖片。
+        if (IsPaused && playing != null) SetImage(playing.sprite);
         FinishPlayback(false);
     }
 
+    // 暫停中的同圖沿用原時長與進度；其他有效播放從頭開始。
     public void Play(string imageID) => TryPlay(imageID, null, null);
     public void Play(string imageID, float seconds) => TryPlay(imageID, seconds, null);
+
+    public void Pause()
+    {
+        if (!isActiveAndEnabled || playing == null || IsPaused) return;
+        pausedAt = Time.unscaledTimeAsDouble;
+        IsPaused = true;
+        if (playing.pauseSprite != null) SetImage(playing.pauseSprite);
+    }
+
+    internal bool CanResume(string imageID)
+    {
+        return IsPaused && playing != null && !string.IsNullOrWhiteSpace(imageID) &&
+            entries.TryGetValue(imageID.Trim(), out var entry) && entry == playing;
+    }
 
     internal bool TryPlay(string imageID, float? seconds, Action<bool> finished)
     {
@@ -108,6 +129,20 @@ public sealed class InsertCGActor : MonoBehaviour
             return true;
         }
 
+        if (CanResume(imageID))
+        {
+            // 平移時間基準，保留跑條、下一個刷新點與滿格停留的剩餘時間。
+            double pausedSeconds = Time.unscaledTimeAsDouble - pausedAt;
+            startTime += pausedSeconds;
+            lastRefreshTime += pausedSeconds;
+            if (fullSince.HasValue) fullSince += pausedSeconds;
+            IsPaused = false;
+            SetImage(playing.sprite);
+            // 同一輪續播，原本及新加入的等待者都在真正結束時收到通知。
+            onFinished += finished;
+            return true;
+        }
+
         float secondsToFill = seconds ?? defaultDuration;
         if (slider == null || float.IsNaN(secondsToFill) || float.IsInfinity(secondsToFill) || secondsToFill < 0f)
         {
@@ -122,6 +157,7 @@ public sealed class InsertCGActor : MonoBehaviour
 
         var previousFinished = onFinished;
         playing = entry;
+        IsPaused = false;
         onFinished = finished;
         duration = secondsToFill;
         startTime = lastRefreshTime = Time.unscaledTimeAsDouble;
@@ -140,13 +176,22 @@ public sealed class InsertCGActor : MonoBehaviour
             bool hasSprite = targetImage != null && targetImage.sprite != null;
             if (groupVisible != hasSprite) SetGroupVisible(hasSprite);
         }
-        if (playing == null) return;
+        if (playing == null || IsPaused) return;
         double now = Time.unscaledTimeAsDouble;
         if (fullSince.HasValue)
         {
             if (now - fullSince.Value >= HoldSeconds) FinishPlayback(true);
             return;
         }
+
+        float interval = refreshSettings != null ? refreshSettings.refreshTime : InsertCGRefreshSettings.DefaultRefreshTime;
+        if (float.IsNaN(interval) || float.IsInfinity(interval))
+            interval = InsertCGRefreshSettings.DefaultRefreshTime;
+        interval = Mathf.Max(0.01f, interval);
+        bool stepped = refreshSettings == null || refreshSettings.nonRealtimeRefresh;
+        // 最後一次滿格也必須等到刷新點，停留時間從實際顯示滿格開始計算。
+        if (stepped && now - lastRefreshTime < interval) return;
+        lastRefreshTime = now;
 
         double elapsed = now - startTime;
         if (elapsed >= duration)
@@ -156,10 +201,6 @@ public sealed class InsertCGActor : MonoBehaviour
             return;
         }
 
-        float interval = refreshSettings != null ? refreshSettings.refreshTime : InsertCGRefreshSettings.DefaultRefreshTime;
-        bool stepped = refreshSettings == null || refreshSettings.nonRealtimeRefresh;
-        if (stepped && now - lastRefreshTime < interval) return;
-        lastRefreshTime = now;
         SetProgress((float)(elapsed / duration));
     }
 
@@ -169,6 +210,8 @@ public sealed class InsertCGActor : MonoBehaviour
         var finished = onFinished;
         // 先歸零並釋放本輪狀態，讓事件可立即播放下一張或停用物件。
         playing = null;
+        IsPaused = false;
+        fullSince = null;
         onFinished = null;
         SetProgress(0f);
         try

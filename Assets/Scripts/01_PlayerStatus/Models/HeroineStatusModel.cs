@@ -405,8 +405,9 @@ public class HeroineStatusModel
     /// <summary>每實際消耗一格結算一次；使用消耗前的 Phase，包含離開該 Phase 的最後一格。</summary>
     public void ApplyAwakeSlotDecay(int consumedPhaseIndex)
     {
-        if (consumedPhaseIndex == AwakeDecayPhaseIndex)
-            AddAwake(-AwakeDecayPerSlot);
+        // 暫停時間推進造成的 Awake 自動下降，供觀察效果；恢復時取消下方兩行註解。
+        // if (consumedPhaseIndex == AwakeDecayPhaseIndex)
+        //     AddAwake(-AwakeDecayPerSlot);
     }
 
     // ───── 跨日結算：由 GameStatusService 對每位角色呼叫一次 ─────

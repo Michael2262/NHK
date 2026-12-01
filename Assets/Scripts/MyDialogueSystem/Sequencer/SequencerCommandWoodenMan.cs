@@ -1,84 +1,60 @@
+using System;
+using System.Globalization;
 using UnityEngine;
-using PixelCrushers.DialogueSystem;
-using WoodenMan;
 
 namespace PixelCrushers.DialogueSystem.SequencerCommands
 {
     /// <summary>
-    /// 語法：WoodenMan(動作, 參數1, 參數2)
+    /// WoodenMan(StartOrResume, 角色ID, Awake數值)
+    /// WoodenMan(NotifyAction, 角色ID)
+    /// 角色 ID 同時是 Behaviour ID；區分大小寫，必須唯一且物件與元件皆啟用。
+    /// 操作名稱不分大小寫。執行後立即結束，不等待整局遊戲，也不自動啟用目標物件。
     /// </summary>
-    public class SequencerCommandWoodenMan : SequencerCommand
+    public sealed class SequencerCommandWoodenMan : SequencerCommand
     {
-        public void Awake()
+        private void Awake()
         {
-            if (WoodenManGameManager.Instance == null)
+            try { ExecuteCommand(); }
+            finally { Stop(); }
+        }
+
+        private void ExecuteCommand()
+        {
+            string operation = (GetParameter(0) ?? string.Empty).Trim();
+            bool resume = string.Equals(operation, "StartOrResume", StringComparison.OrdinalIgnoreCase);
+            bool notify = string.Equals(operation, "NotifyAction", StringComparison.OrdinalIgnoreCase);
+            if (!resume && !notify)
             {
-                Debug.LogWarning("[WoodenManCommand] 場景中找不到 WoodenManGameManager 實例。");
-                Stop();
+                Warn("未知操作。請使用 StartOrResume 或 NotifyAction。");
                 return;
             }
 
-            string action = GetParameter(0);
-
-            // --- 1. 鬼怪啟動/關閉 ---
-            if (IsAction(action, "Activate", "On"))
+            int count = parameters == null ? 0 : parameters.Length;
+            if (count != (resume ? 3 : 2))
             {
-                // 語法: WoodenMan(Activate, ActionID)
-                WoodenManGameManager.Instance.ActivateGhostByID(GetParameter(1));
-            }
-            else if (IsAction(action, "Deactivate", "Off"))
-            {
-                // 語法: WoodenMan(Deactivate, ActionID)
-                WoodenManGameManager.Instance.DeactivateGhostByID(GetParameter(1));
+                Warn("參數數量錯誤。用法：WoodenMan(StartOrResume, 角色ID, Awake數值) 或 WoodenMan(NotifyAction, 角色ID)。");
+                return;
             }
 
-            // --- 2. 計時器控制 ---
-            else if (IsAction(action, "Start", "StartTimer"))
+            float awareness = 0f;
+            if (resume && (!float.TryParse(GetParameter(2), NumberStyles.Float, CultureInfo.InvariantCulture, out awareness)
+                || float.IsNaN(awareness) || float.IsInfinity(awareness)
+                || awareness < HeroineStatusModel.AwakeMin || awareness >= HeroineStatusModel.AwakeMax))
             {
-                // 語法: WoodenMan(Start)
-                WoodenManGameManager.Instance.StartGhostTimer();
-            }
-            else if (IsAction(action, "Stop", "StopTimer"))
-            {
-                // 語法: WoodenMan(Stop)
-                WoodenManGameManager.Instance.StopGhostTimer();
+                Warn($"Awake 必須是 {HeroineStatusModel.AwakeMin}（含）至 {HeroineStatusModel.AwakeMax}（不含）的有限數值，小數請使用小數點。");
+                return;
             }
 
-            // --- 3. 核心邏輯觸發 ---
-            else if (IsAction(action, "Check", "TriggerCheck"))
+            if (!WoodenManBehaviour.TryFindByID(GetParameter(1), out var target, out var error))
             {
-                // 語法: WoodenMan(Check, [機率0~1])
-                float prob = GetParameterAsFloat(1, -1f);
-                WoodenManGameManager.Instance.TriggerGhostCheck(prob);
+                Warn(error);
+                return;
             }
-            else if (IsAction(action, "Danger", "AddDanger"))
-            {
-                // 語法: WoodenMan(Danger, 點數)
-                int amount = GetParameterAsInt(1, 0);
-                WoodenManGameManager.Instance.AddDangerPoints(amount);
-            }
-
-            // --- 4. 重設 ---
-            else if (IsAction(action, "Reset"))
-            {
-                // 語法: WoodenMan(Reset)
-                WoodenManGameManager.Instance.ResetAllGhosts();
-            }
-            else
-            {
-                Debug.LogWarning($"[WoodenManCommand] 未知的動作類型: {action}");
-            }
-
-            Stop();
+            if (resume) target.StartOrResume(awareness);
+            else target.NotifyAction();
         }
 
-        private bool IsAction(string input, params string[] targets)
-        {
-            foreach (var target in targets)
-            {
-                if (string.Equals(input, target, System.StringComparison.OrdinalIgnoreCase)) return true;
-            }
-            return false;
-        }
+        private void Warn(string message)
+            => Debug.LogWarning("[WoodenMan Sequence] " + message, this);
     }
 }

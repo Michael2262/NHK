@@ -1,0 +1,151 @@
+WoodenMan 舊版退役與新版 Sequencer 接線
+日期：2026-12-01
+專案：D:/Dev/NHKProject
+
+目前狀態
+舊系統的 C# 程式、FSM Action、Sequencer 實作已移除；WoodenMan 指令名稱改由新版使用。
+Unity 資產清理與編譯／Play Mode 由使用者執行。
+依 CLAUDE.md，未手動修改場景、Prefab、Dialogue Database、其他序列化資產或 .meta。
+使用者既有的 HeroineStatusModel 修改保留。
+
+新版指令
+WoodenMan(StartOrResume, sister, 50)
+  使用 ID=sister 的唯一啟用元件，將正式角色 Awake 設為 50，清除檢查並恢復安全狀態。
+  數值必填且必須有限，介於正式 Awake 下限（含）至上限（不含）；目前為 0～未滿 140。
+WoodenMan(NotifyAction, sister)
+  通知一次操作，沿用元件的階段、預告與注視規則；未啟動、滿值停止或遊戲暫停時不判定。
+兩種指令皆立即結束，不等待整局遊戲完成。
+操作名稱不分大小寫；ID 區分大小寫、不可空白或帶前後空格。
+Inspector 的「角色／Behaviour ID」、HeroineID 與 ID 屬性共用同一個 heroineID 欄位。
+查找涵蓋已載入場景，要求物件與元件皆啟用；缺少或重複 ID 時只輸出警告，不選第一個執行。
+查找不快取場景參照；透過 SetHeroineID 換角後，新指令使用新 ID，舊 ID 不再指向該元件。
+
+本次新增／修改
+- Assets/Scripts/20_NhkMiniGame/20_2WoodenMan/WoodenManBehaviour.cs
+- Assets/Scripts/20_NhkMiniGame/20_2WoodenMan/Editor/WoodenManBehaviourEditor.cs
+- Assets/Scripts/MyDialogueSystem/Sequencer/SequencerCommandWoodenMan.cs（新版指令）
+- CLAUDE.md
+- Docs/WoodenMan-retirement.txt（本文件）
+
+已移除的舊版實作（7 個；Sequencer 同名路徑現由新版使用，其餘 6 個程式檔刪除；.meta 由 Unity Editor 處理）
+- Assets/Scripts/11_MiniGame/11-1WoodenManGame/WoodenManGameManager.cs
+- Assets/Scripts/11_MiniGame/11-1WoodenManGame/GhostController.cs
+- Assets/Scripts/11_MiniGame/11-1WoodenManGame/Helper/UiSliderSmoother.cs
+- Assets/Scripts/MyPlayMaker/actions/WoodenMan/WoodenManActivateGhost.cs
+- Assets/Scripts/MyPlayMaker/actions/WoodenMan/WoodenManCheckAnyGhostActive.cs
+- Assets/Scripts/MyPlayMaker/actions/WoodenMan/WoodenManCheckGhostActiveByID.cs
+- Assets/Scripts/MyDialogueSystem/Sequencer/SequencerCommandWoodenMan.cs
+
+隨檔案移除的九個 FSM Action（namespace: WoodenMan.PlayMakerActions）
+WoodenManActivateGhost、WoodenManDeactivateGhost、WoodenManStartTimer、WoodenManStopTimer、
+WoodenManTriggerGhostCheck、WoodenManAddDangerPoints、WoodenManCheckAnyGhostActive、
+WoodenManCheckAnyGhostLooking、WoodenManCheckGhostActiveByID。
+
+Unity Editor 清理步驟
+1. 對話資料庫仍有 WoodenMan(...) 指令及 IsGhostActive() 條件，必須於 Dialogue Editor 移除或重寫。
+   新版 WoodenMan 僅接受 StartOrResume／NotifyAction；舊的 Activate／Check／Start 會被拒絕，需依新玩法重寫。
+   舊 Lua IsGhostActive／IsGhostActiveByID 隨 Manager 移除，不再註冊；也沒有以同名函式替代。
+2. 下列場景／Prefab 若繼續使用，移除舊 Manager、GhostController、UiSliderSmoother 的 Missing Script，
+   並清除舊 FSM Action、Call Method、型別變數、UnityEvent 接線及等待舊事件的流程。
+   未直接引用腳本 GUID 的 FSM 仍可能用完整型別名稱保存舊 Action 或呼叫。
+3. 對不再使用的舊資產，由使用者在 Editor 決定保留或刪除。
+   腳本刪除後的孤立 .meta 亦由 Unity 處理；不要建立空殼舊類別來遮蔽殘留參照。
+4. 新版元件與 AwakeSliderVisualizer 指定相同角色 ID；用新版兩個 Sequencer 指令接線。
+
+驗證範圍與 Editor 驗收
+- 程式碼靜態搜尋應沒有舊系統類別、舊 Lua 註冊或舊 Sequencer 操作；SequencerCommandWoodenMan 為新版實作。
+- 純 C# Model 的 19 項回歸測試已通過：pwsh -NoProfile -File Tests/Standalone/Test-WoodenManModel.ps1。
+  這些測試不涵蓋 Unity 場景物件查找或 Sequencer 執行，後者依下列 Editor 項目驗收。
+- 未執行 Unity 專案編譯、Dialogue System Sequencer 或 Play Mode 測試。
+- [ ] Unity 重新編譯無 C# 錯誤。
+- [ ] StartOrResume 指定不同角色 ID 時，僅修改對應角色的 Awake。
+- [ ] NotifyAction 僅操作對應元件，未啟動／滿值停止／Time.timeScale=0 時不增加數值。
+- [ ] 找不到、重複、大小寫不同、空白 ID 及無效 Awake 參數皆不誤操作其他元件。
+- [ ] 元件停用、SetHeroineID 換角及轉場後，查找不使用舊對象。
+- [ ] 舊對話條件與 Sequencer 已清理，現用場景／Prefab 不再呼叫退役系統。
+
+靜態掃描的直接資產參照
+以下為掃描當下的檔案與行號，包含舊場景、Recovery 與對話備份；資產重新儲存後行號可能改變。
+依舊腳本 GUID、完整型別名稱及指令／Lua 名稱搜尋；不代表所有間接 Prefab 引用或動態字串都已驗證。
+
+共 27 個檔案：
+- Assets/_Recovery/0 (6).unity
+  行號：7051, 7211, 7213, 14151, 14184, 14186, 14212, 15533, 46127, 49690, 49754, 49765, 51164, 51175, 54802, 54813, 56540, 56768, 60493, 60954, 61787
+- Assets/Dialogue Data/My Dialogue Database (Auto-Backup).asset
+  行號：20186, 20378, 20943, 21139, 26080, 28935, 48652, 49805, 49992, 54799, 55987, 57749
+- Assets/Dialogue Data/My Dialogue Database.asset
+  行號：20186, 20378, 20943, 21139, 26080, 28935, 48652, 49805, 49992, 54799, 55987, 57749
+- Assets/MyScenes/MiniGame/old/Common_Close_Missionary.unity
+  行號：9602, 9771, 9773, 18929, 18962, 18964, 18990, 20312, 59421, 63061, 63125, 63136, 64535, 64546, 68157, 68168, 72617, 72852, 74854, 75315, 76148
+- Assets/MyScenes/MiniGame/old/Common_Close_Sit.unity
+  行號：7158, 7324, 7326, 11330, 11361, 11363, 11389, 12707, 43033, 46595, 46659, 46670, 48069, 48080, 51746, 51757, 53304, 53532, 57314, 57775, 58608
+- Assets/MyScenes/MiniGame/old/LivingRoom_Long_Touch.unity
+  行號：5823, 5977, 5979, 7328, 9293, 9324, 9326, 9352, 12834, 13018, 13171, 25690, 25863, 27160, 29803, 30107, 30327, 39617, 43219, 43281, 43292, 44545, 44556, 47985, 47996, 48798, 48955, 48957, 49063, 52387, 52848, 53681
+- Assets/MyScenes/MiniGame/old/sample/MischiefGameScene_Muti.unity
+  行號：3864, 4138, 8875, 8877, 10226, 11949, 11980, 11982, 16569, 16753, 16906, 17718, 17902, 18055, 20802, 21106, 21326, 22357, 22359
+- Assets/MyScenes/MiniGame/old/sample/MischiefGameScene_Single.unity
+  行號：3651, 3925, 8385, 8387, 9736, 10929, 10960, 10962, 14693, 14877, 15030, 17726, 18030, 18250, 19351, 19353
+- Assets/MyScenes/MiniGame/old/StubMinigame.unity
+  行號：1342, 1373, 1375, 1401, 7888, 8042, 8044, 19411, 19715, 19935, 25142, 25204, 25215, 26468, 26479, 29908, 29919, 30535, 31984, 32445, 33278
+- Assets/MyScenes/MiniGame/old/test/LivingRoom_Long_Touch_Old.unity
+  行號：1441, 1614, 2253, 5226, 5500, 9870, 9872, 11221, 12742, 12773, 12775, 17513, 17697, 17850, 21966, 22270, 22490, 23938, 23940, 24159, 24332, 24971
+- Assets/Prefabs/MiniGame/Ghost/GhostUiUpdaterFSM.prefab
+  行號：297, 301, 710, 714, 827, 831, 1049, 1053, 1230, 1234, 1404, 1406
+- Assets/Prefabs/MiniGame/MiniGame_All/Danger_Button.prefab
+  行號：1405, 1709, 1929
+- Assets/Prefabs/MiniGame/MiniGame_All/Soothe_Button(test).prefab
+  行號：2049, 2353, 2573
+- Assets/Prefabs/MiniGame/MiniGame_TouchGame/Box/HitBox_Base_FSM_Counter.prefab
+  行號：1682
+- Assets/Prefabs/MiniGame/MiniGame_TouchGame/Box/LogicBehind/HitBox_Base_FSM_Count.prefab
+  行號：155
+- Assets/Prefabs/MiniGame/MiniGame_TouchGame/Box/LogicBehind/HitBox_Base_FSM_Limbs.prefab
+  行號：986
+- Assets/Prefabs/MiniGame/MiniGame_TouchGame/Box/LogicBehind/HitBox_Base_FSM_Touch.prefab
+  行號：155, 3206
+- Assets/Prefabs/MiniGame/MiniGame_TouchGame/Box/Work/BlockHitboxA_A1.prefab
+  行號：403, 587, 1145
+- Assets/Prefabs/MiniGame/MiniGame_TouchGame/Box/Work/Button/HitBoxButton_Head.prefab
+  行號：428, 601, 1678
+- Assets/Prefabs/MiniGame/MiniGame_TouchGame/Box/Work/Button/work/HitBoxButton_Old.prefab
+  行號：602, 775, 1858
+- Assets/Prefabs/MiniGame/MiniGame_TouchGame/Box/Work/HitBox_Base_Collider2D.prefab
+  行號：271
+- Assets/Prefabs/MiniGame/MiniGame_TouchGame/Box/Work/HitBox_Base_FSM_Limbs.prefab
+  行號：2122
+- Assets/Prefabs/MiniGame/MiniGame_TouchGame/Box/Work/HitBox_LeftMove2_LogicBundle_Limbs.prefab
+  行號：2214
+- Assets/Prefabs/MiniGame/MiniGame_TouchGame/Box/Work/TouchHitBox_BodyParts.prefab
+  行號：331, 504, 1149
+- Assets/Prefabs/MiniGame/MiniGame_TouchGame/MainFSM/G1_MainFSM_TouchGame.prefab
+  行號：5642, 6120, 6257
+- Assets/Prefabs/MiniGame/MiniGame_TouchGame/MainFSM/work/G1_MainFSM_TouchGame_old.prefab
+  行號：4797, 5275, 5412
+- Assets/Prefabs/MiniGame/MiniGame_TouchGame/Result/#ResultUIFSM-Canvas(world space).prefab
+  行號：7805
+
+對話資料庫中的指令／條件：
+Assets/Dialogue Data/My Dialogue Database (Auto-Backup).asset:20186  value: 'WoodenMan(Activate, Mom_Cooking);
+Assets/Dialogue Data/My Dialogue Database (Auto-Backup).asset:20378  value: 'WoodenMan(Check, 1);
+Assets/Dialogue Data/My Dialogue Database (Auto-Backup).asset:20943  value: 'WoodenMan(Activate, Mom_Cooking);
+Assets/Dialogue Data/My Dialogue Database (Auto-Backup).asset:21139  value: WoodenMan(Start);
+Assets/Dialogue Data/My Dialogue Database (Auto-Backup).asset:26080  conditionsString: IsGhostActive() == true
+Assets/Dialogue Data/My Dialogue Database (Auto-Backup).asset:28935  conditionsString: IsGhostActive() == false
+Assets/Dialogue Data/My Dialogue Database (Auto-Backup).asset:48652  value: 'WoodenMan(Activate, Mom_Cooking);
+Assets/Dialogue Data/My Dialogue Database (Auto-Backup).asset:49805  WoodenMan(Start);'
+Assets/Dialogue Data/My Dialogue Database (Auto-Backup).asset:49992  value: WoodenMan(Check, 1);
+Assets/Dialogue Data/My Dialogue Database (Auto-Backup).asset:54799  conditionsString: IsGhostActive() == true
+Assets/Dialogue Data/My Dialogue Database (Auto-Backup).asset:55987  conditionsString: IsGhostActive() == true
+Assets/Dialogue Data/My Dialogue Database (Auto-Backup).asset:57749  conditionsString: IsGhostActive() == true
+Assets/Dialogue Data/My Dialogue Database.asset:20186  value: 'WoodenMan(Activate, Mom_Cooking);
+Assets/Dialogue Data/My Dialogue Database.asset:20378  value: 'WoodenMan(Check, 1);
+Assets/Dialogue Data/My Dialogue Database.asset:20943  value: 'WoodenMan(Activate, Mom_Cooking);
+Assets/Dialogue Data/My Dialogue Database.asset:21139  value: WoodenMan(Start);
+Assets/Dialogue Data/My Dialogue Database.asset:26080  conditionsString: IsGhostActive() == true
+Assets/Dialogue Data/My Dialogue Database.asset:28935  conditionsString: IsGhostActive() == false
+Assets/Dialogue Data/My Dialogue Database.asset:48652  value: 'WoodenMan(Activate, Mom_Cooking);
+Assets/Dialogue Data/My Dialogue Database.asset:49805  WoodenMan(Start);'
+Assets/Dialogue Data/My Dialogue Database.asset:49992  value: WoodenMan(Check, 1);
+Assets/Dialogue Data/My Dialogue Database.asset:54799  conditionsString: IsGhostActive() == true
+Assets/Dialogue Data/My Dialogue Database.asset:55987  conditionsString: IsGhostActive() == true
+Assets/Dialogue Data/My Dialogue Database.asset:57749  conditionsString: IsGhostActive() == true

@@ -162,6 +162,14 @@ public List<HeroineSaveData> HeroineSaveDataList; // value（與 IDs 同 index �
 - 舊場景 / Prefab / FSM / ScriptableObject 及 `.meta` 的清理由使用者在 Unity Editor 完成。
   殘留參照應移除，不可為消除 Missing Script 而重建退役類別。
   本次變更清單與資產清理位置見 `Docs/MinigameManager-retirement.txt`。
+- 舊 WoodenMan 鬼怪系統於 2026-12-01 移除：`WoodenManGameManager`、`GhostController`、
+  `UiSliderSmoother`、九個舊 FSM Action、舊版 Sequencer 操作與其註冊的
+  `IsGhostActive` / `IsGhostActiveByID` Lua 函式不再提供；`WoodenMan(...)` 名稱改由新版指令使用。
+  新版位於 `20_NhkMiniGame/20_2WoodenMan`，直接使用正式角色 Awake；
+  `WoodenManBehaviour.ID` 與 `HeroineID` 共用同一欄位。
+  使用 `WoodenMan(StartOrResume, 角色ID, Awake數值)` 或
+  `WoodenMan(NotifyAction, 角色ID)`；查找只接受已載入場景中唯一啟用的對象。
+  資產殘留與搬移步驟見 `Docs/WoodenMan-retirement.txt`，不得為舊參照恢復退役實作。
 
 ---
 
@@ -213,7 +221,7 @@ public List<HeroineSaveData> HeroineSaveDataList; // value（與 IDs 同 index �
   - 用 `[ActionCategory("...")]`、`[Tooltip]`、`[RequiredField]` 標註；欄位用 `FsmEnum`/`FsmInt`/SO 參照等。
   - 在 `OnEnter()` 取 `GameStatusService.Instance` 上的 Model → 執行 → `Finish()`。
   - 既有 action 依功能分子資料夾：`ProgressFlag/`、`Heroine/`、`Protagonist/`、`Minigame/`、
-    `SaveSystem/`、`Scenario/`、`Spine/`、`Collider2DManager/`、`FsmValueManager/`、`WoodenMan/` 等。
+    `SaveSystem/`、`Scenario/`、`Spine/`、`Collider2DManager/`、`FsmValueManager/` 等。
 - `Manager/`（`FsmValueManager`）、`SmallTool/`：FSM 數值管理與小工具。
 
 > ⚠️ 你可以**新增 / 修改這些工具的 `.cs` 原始碼**；但**把工具實際掛到哪個 State、連哪條 transition、設哪個參數，是存在場景/prefab 裡的 FSM 設定** —— 依「嚴格規則 5」，那部分由我在 Editor 手動處理。
