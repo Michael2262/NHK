@@ -1,5 +1,6 @@
 WoodenMan 舊版退役與新版 Sequencer 接線
 日期：2026-12-01
+控制入口更新：2026-12-02
 專案：D:/Dev/NHKProject
 
 目前狀態
@@ -9,21 +10,44 @@ Unity 資產清理與編譯／Play Mode 由使用者執行。
 使用者既有的 HeroineStatusModel 修改保留。
 
 新版指令
-WoodenMan(StartOrResume, sister, 50)
-  使用 ID=sister 的唯一啟用元件，將正式角色 Awake 設為 50，清除檢查並恢復安全狀態。
-  數值必填且必須有限，介於正式 Awake 下限（含）至上限（不含）；目前為 0～未滿 140。
+WoodenMan(Start, sister)
+  使用 ID=sister 的唯一啟用元件；未開始／已停止時，以角色目前 Awake 開始新一輪。
+  暫停時接續原本狀態、回頭機率與剩餘倒數，不重播已派送的安全／預告／注視事件。
+  遊玩中再次 Start 不重置狀態。只有新一輪開始才重新擷取 Inspector 設定。
+WoodenMan(Pause, sister)
+  保留安全／預告／注視狀態，凍結操作判定與倒數；未開始或滿值時無作用。
+  不會凍結其他系統對正式 Awake 的修改；暫停期間的變更，接續時才同步階段與滿值判定。
+WoodenMan(Stop, sister)
+  清除本輪狀態、暫停旗標、預告與停手倒數，不補發安全演出；再 Start 會開始新一輪。
+三種控制都不寫入 Awake，也不接受 Awake 參數。
+角色已滿值時 Start 會進入滿值停止；同一輪重複 Start 不重發滿值事件。
+滿值後需由場景先降低 Awake，再 Start；開始本身不代替場景降值。
 WoodenMan(NotifyAction, sister)
-  通知一次操作，沿用元件的階段、預告與注視規則；未啟動、滿值停止或遊戲暫停時不判定。
-兩種指令皆立即結束，不等待整局遊戲完成。
+  通知一次操作，沿用元件的階段、預告與注視規則；未啟動、本局暫停、滿值停止或 Time.timeScale=0 時不判定。
+四種指令皆立即結束，不等待整局遊戲完成。
 操作名稱不分大小寫；ID 區分大小寫、不可空白或帶前後空格。
 Inspector 的「角色／Behaviour ID」、HeroineID 與 ID 屬性共用同一個 heroineID 欄位。
 查找涵蓋已載入場景，要求物件與元件皆啟用；缺少或重複 ID 時只輸出警告，不選第一個執行。
 查找不快取場景參照；透過 SetHeroineID 換角後，新指令使用新 ID，舊 ID 不再指向該元件。
 
+Inspector／C# 接線
+- 開始／接續：WoodenManBehaviour.StartGame()。避免命名成 Unity 會自動呼叫的 Start()。
+- 暫停：WoodenManBehaviour.Pause()；停止：WoodenManBehaviour.Stop()。
+- 通知操作：WoodenManBehaviour.NotifyAction()。
+- IsPaused 表示暫停；暫停時 IsRunning=false，但 CurrentState 保留原本狀態。
+- 元件停用、換角或讀檔仍視為停止，不保留倒數；之後需明確開始。
+- 舊 StartOrResume(float) 已移除，不保留會改值的相容入口。
+- Assets/MyScenes/MiniGame/PeepBath.unity:27932 仍有 WoodenManBehaviour.StartOrResume 接線，
+  請在 Unity Editor 將該 UnityEvent 改選無參數 StartGame()；不要沿用 float 欄位。
+- 舊 WoodenMan(StartOrResume, ID, 數值) 請改成 WoodenMan(Start, ID)。
+  2026-12-02 靜態搜尋未找到資產內使用此三參數指令；上述 UnityEvent 則有一處。
+
 本次新增／修改
+- Assets/Scripts/20_NhkMiniGame/20_2WoodenMan/Model/WoodenManModel.cs
 - Assets/Scripts/20_NhkMiniGame/20_2WoodenMan/WoodenManBehaviour.cs
 - Assets/Scripts/20_NhkMiniGame/20_2WoodenMan/Editor/WoodenManBehaviourEditor.cs
 - Assets/Scripts/MyDialogueSystem/Sequencer/SequencerCommandWoodenMan.cs（新版指令）
+- Tests/Standalone/Test-WoodenManModel.ps1
 - CLAUDE.md
 - Docs/WoodenMan-retirement.txt（本文件）
 
@@ -43,24 +67,30 @@ WoodenManCheckAnyGhostLooking、WoodenManCheckGhostActiveByID。
 
 Unity Editor 清理步驟
 1. 對話資料庫仍有 WoodenMan(...) 指令及 IsGhostActive() 條件，必須於 Dialogue Editor 移除或重寫。
-   新版 WoodenMan 僅接受 StartOrResume／NotifyAction；舊的 Activate／Check／Start 會被拒絕，需依新玩法重寫。
+   新版 WoodenMan 僅接受 Start／Pause／Stop／NotifyAction，且必須附角色 ID；
+   舊的 Activate／Check 與缺少 ID 的 WoodenMan(Start) 會被拒絕，需依新玩法重寫。
    舊 Lua IsGhostActive／IsGhostActiveByID 隨 Manager 移除，不再註冊；也沒有以同名函式替代。
 2. 下列場景／Prefab 若繼續使用，移除舊 Manager、GhostController、UiSliderSmoother 的 Missing Script，
    並清除舊 FSM Action、Call Method、型別變數、UnityEvent 接線及等待舊事件的流程。
    未直接引用腳本 GUID 的 FSM 仍可能用完整型別名稱保存舊 Action 或呼叫。
 3. 對不再使用的舊資產，由使用者在 Editor 決定保留或刪除。
    腳本刪除後的孤立 .meta 亦由 Unity 處理；不要建立空殼舊類別來遮蔽殘留參照。
-4. 新版元件與 AwakeSliderVisualizer 指定相同角色 ID；用新版兩個 Sequencer 指令接線。
+4. 新版元件與 AwakeSliderVisualizer 指定相同角色 ID；用新版四個 Sequencer 指令接線。
 
 驗證範圍與 Editor 驗收
 - 程式碼靜態搜尋應沒有舊系統類別、舊 Lua 註冊或舊 Sequencer 操作；SequencerCommandWoodenMan 為新版實作。
-- 純 C# Model 的 19 項回歸測試已通過：pwsh -NoProfile -File Tests/Standalone/Test-WoodenManModel.ps1。
+- 純 C# Model 的 28 項回歸測試已通過：pwsh -NoProfile -File Tests/Standalone/Test-WoodenManModel.ps1。
   這些測試不涵蓋 Unity 場景物件查找或 Sequencer 執行，後者依下列 Editor 項目驗收。
 - 未執行 Unity 專案編譯、Dialogue System Sequencer 或 Play Mode 測試。
 - [ ] Unity 重新編譯無 C# 錯誤。
-- [ ] StartOrResume 指定不同角色 ID 時，僅修改對應角色的 Awake。
-- [ ] NotifyAction 僅操作對應元件，未啟動／滿值停止／Time.timeScale=0 時不增加數值。
-- [ ] 找不到、重複、大小寫不同、空白 ID 及無效 Awake 參數皆不誤操作其他元件。
+- [ ] Start／Pause／Stop 指定不同角色 ID 時，僅控制對應元件，均不修改任何角色 Awake。
+- [ ] 預告與注視中 Pause，等待後 Start，剩餘時間接續且不重播演出；重複 Start 不重設倒數。
+- [ ] Stop 後無安全演出、無倒數；再次 Start 以現有 Awake 開始新一輪。
+- [ ] 暫停中從其他系統修改 Awake，接續時才更新木頭人階段／滿值；原數值不被覆蓋。
+- [ ] 滿值後先由場景降值，再 Start，可重新觸發滿值事件。
+- [ ] NotifyAction 僅操作對應元件，未啟動／本局暫停／滿值停止／Time.timeScale=0 時不增加數值。
+- [ ] 找不到、重複、大小寫不同、空白 ID 及多餘第三個 Awake 參數皆不誤操作其他元件。
+- [ ] PeepBath 的舊 UnityEvent 已改接 StartGame()，新版指令不帶 Awake 參數。
 - [ ] 元件停用、SetHeroineID 換角及轉場後，查找不使用舊對象。
 - [ ] 舊對話條件與 Sequencer 已清理，現用場景／Prefab 不再呼叫退役系統。
 

@@ -23,7 +23,7 @@ public sealed class WoodenManBehaviour : MonoBehaviour
         [Min(0f)] public float normalIncrease = 1f;
         [Range(0f, 1f)] public float warningChance = 0.05f;
         [Range(0f, 1f)] public float lookingChance = 0.3f;
-        [Tooltip("跨入此階段或啟動／恢復到此階段時通知；建議接輔助圖示或音效。")]
+        [Tooltip("新一輪開始或跨入此階段時通知；暫停後接續不重播相同階段。")]
         public UnityEvent onEntered = new UnityEvent();
 
         public WoodenManModel.Stage ToDefinition(string name, float lowerBound)
@@ -50,9 +50,16 @@ public sealed class WoodenManBehaviour : MonoBehaviour
     [SerializeField] private string heroineID = "sister";
     [SerializeField] private StageMode stageMode = StageMode.Manual;
     [SerializeField] private AwakeStageSettings awakeStages = new AwakeStageSettings();
+    [Tooltip("預設開啟。關閉後仍接受操作、增加 Awake、觸發預告與滿值事件；但預告結束時即使抽中回頭，也會返回安全並進入冷卻。\n" +
+        "可在遊玩中切換，依預告結束當下的設定判定。已開始的注視不會強制解除；此開關不等於 Pause。")]
+    [SerializeField] private bool canTriggerLooking = true;
     [SerializeField, Min(0.01f)] private float lookingIncrease = 10f;
     [SerializeField, Min(0.01f)] private float warningSeconds = 0.8f;
     [SerializeField, Min(0.01f)] private float idleSeconds = 4f;
+    [Tooltip("預告結束時（不論是否進入注視）開始冷卻；注視解除時重新起算。\n" +
+        "冷卻期間不觸發新預告，但操作仍照常判定 Awake 增加與滿值。\n" +
+        "倒數跟隨 Time.timeScale，Pause 時保留剩餘時間。0 表示取消結束後的冷卻，預告期間仍不重複觸發。")]
+    [SerializeField, Min(0f)] private float warningCooldownSeconds = 1f;
     [SerializeField] private List<StageSettings> stages = new List<StageSettings>
     {
         new StageSettings(),
@@ -62,17 +69,17 @@ public sealed class WoodenManBehaviour : MonoBehaviour
             normalIncrease = 3f, warningChance = 0.2f, lookingChance = 0.8f }
     };
 
-    [Tooltip("啟動／恢復或解除檢查時通知；在此接笑嘻嘻與關閉警告。")]
+    [Tooltip("新一輪開始或解除檢查時通知；暫停後接續不重播。在此接笑嘻嘻與關閉警告。")]
     [SerializeField] private UnityEvent onSafe = new UnityEvent();
     [Tooltip("預告開始時通知；在此接可能回頭的表情。")]
     [SerializeField] private UnityEvent onWarningStarted = new UnityEvent();
     [Tooltip("真正回頭時通知；在此接回頭演出與立即顯示警告。")]
     [SerializeField] private UnityEvent onLookingStarted = new UnityEvent();
-    [Tooltip("角色 Awake 滿值後通知一次，停止判定與倒數。外部降低 Awake 不會自動恢復，需呼叫 StartOrResume。")]
+    [Tooltip("角色 Awake 滿值後通知一次，停止判定與倒數。由場景降低 Awake 後呼叫 StartGame，才會重新開始。")]
     [SerializeField] private UnityEvent onAwarenessFull = new UnityEvent();
-    [Tooltip("本局啟動後，角色 Awake 改變及啟動／恢復時通知，傳入正式 Awake。")]
+    [Tooltip("新一輪開始與遊玩中的 Awake 改變時通知；暫停期間的變更延至接續時通知，傳入正式 Awake。")]
     [SerializeField] private FloatEvent onAwarenessChanged = new FloatEvent();
-    [Tooltip("數值改變及啟動／恢復時通知，傳入 0～1 比例；可接 Slider.value 或 Image.fillAmount。")]
+    [Tooltip("與警覺值變更事件同步，傳入 0～1 比例；可接 Slider.value 或 Image.fillAmount。")]
     [SerializeField] private FloatEvent onAwarenessRatioChanged = new FloatEvent();
 
     private WoodenManModel model;
@@ -86,6 +93,8 @@ public sealed class WoodenManBehaviour : MonoBehaviour
     public string HeroineID => ID;
     public float MaxAwareness => HeroineStatusModel.AwakeMax;
     public bool IsRunning => model != null && model.IsRunning;
+    public bool IsPaused => model != null && model.IsPaused;
+    public bool CanTriggerLooking => canTriggerLooking;
     public WoodenManModel.PlayState CurrentState => model?.State ?? WoodenManModel.PlayState.Inactive;
     public float Awareness => heroine?.Awake ?? 0f;
     public int CurrentStageIndex => model?.StageIndex ?? -1;
@@ -128,13 +137,14 @@ public sealed class WoodenManBehaviour : MonoBehaviour
     private void Update()
     {
         RefreshBinding();
+        if (model != null) model.CanTriggerLooking = canTriggerLooking;
         if (Time.timeScale > 0f) model?.Tick(Time.timeAsDouble);
     }
     private void OnDisable() => ReleaseBinding();
     private void OnDestroy() => ReleaseBinding();
 
-    /// <summary>設定正式角色 Awake 後開始／恢復；每次啟動重新擷取 Inspector 設定。</summary>
-    public void StartOrResume(float awareness)
+    /// <summary>開始新一輪或接續暫停；不修改 Awake。避免命名為 Unity 自動呼叫的 Start。</summary>
+    public void StartGame()
     {
         if (!isActiveAndEnabled || starting) return;
         RefreshBinding();
@@ -146,13 +156,23 @@ public sealed class WoodenManBehaviour : MonoBehaviour
         starting = true;
         try
         {
+            if (model != null)
+            {
+                model.CanTriggerLooking = canTriggerLooking;
+                if (model.IsRunning || model.IsPaused)
+                {
+                    model.Start(Time.timeAsDouble);
+                    return;
+                }
+                if (model.State == WoodenManModel.PlayState.Full && heroine.Awake >= MaxAwareness) return;
+            }
+
+            // 新一輪才擷取設定；暫停後接續保留原本狀態、機率與剩餘倒數。
             WoodenManModel.Stage[] definitions = BuildDefinitions();
             HeroineStatusModel source = heroine;
             var next = new WoodenManModel(MaxAwareness, lookingIncrease, warningSeconds, idleSeconds, definitions,
-                () => source.Awake, source.SetAwake, source.AddAwake);
-            if (float.IsNaN(awareness) || float.IsInfinity(awareness)
-                || awareness < HeroineStatusModel.AwakeMin || awareness >= MaxAwareness)
-                throw new ArgumentException("啟動警覺值必須介於 0（含）與警覺上限（不含）之間。");
+                () => source.Awake, source.AddAwake, warningCooldownSeconds: warningCooldownSeconds);
+            next.CanTriggerLooking = canTriggerLooking;
 
             StageSettings[] selected = GetStageSettings();
             var nextEvents = new UnityEvent[selected.Length];
@@ -163,7 +183,7 @@ public sealed class WoodenManBehaviour : MonoBehaviour
             model.OnAwarenessChanged += HandleAwarenessChanged;
             model.OnStageEntered += HandleStageEntered;
             model.OnStateEntered += HandleStateEntered;
-            model.StartOrResume(awareness);
+            model.Start(Time.timeAsDouble);
         }
         catch (ArgumentException exception)
         {
@@ -172,11 +192,30 @@ public sealed class WoodenManBehaviour : MonoBehaviour
         finally { starting = false; }
     }
 
+    /// <summary>凍結本局判定與倒數，保留狀態；接續請呼叫 StartGame，不修改 Awake。</summary>
+    public void Pause()
+    {
+        if (!isActiveAndEnabled) return;
+        RefreshBinding();
+        model?.Pause(Time.timeAsDouble);
+    }
+
+    /// <summary>清除本局判定與倒數，不修改 Awake，也不補發安全演出。</summary>
+    public void Stop() => DetachModel();
+
+    /// <summary>供 UnityEvent／C# 即時切換注視觸發權限；不修改 Awake、倒數或目前狀態。</summary>
+    public void SetCanTriggerLooking(bool allowed)
+    {
+        canTriggerLooking = allowed;
+        if (model != null) model.CanTriggerLooking = allowed;
+    }
+
     /// <summary>由按鈕或場景計時器通知一次；停手只需停止呼叫，元件仍需保持啟用。</summary>
     public void NotifyAction()
     {
         if (!isActiveAndEnabled || starting || Time.timeScale <= 0f) return;
         RefreshBinding();
+        if (model != null) model.CanTriggerLooking = canTriggerLooking;
         model?.NotifyAction(Time.timeAsDouble);
     }
 
@@ -199,7 +238,8 @@ public sealed class WoodenManBehaviour : MonoBehaviour
         {
             if (string.IsNullOrWhiteSpace(heroineID) || heroineID != heroineID.Trim())
                 return "角色／Behaviour ID 不可空白或含前後空格。";
-            WoodenManModel.ValidateSettings(MaxAwareness, lookingIncrease, warningSeconds, idleSeconds, BuildDefinitions());
+            WoodenManModel.ValidateSettings(MaxAwareness, lookingIncrease, warningSeconds, idleSeconds,
+                BuildDefinitions(), warningCooldownSeconds);
             return null;
         }
         catch (ArgumentException exception) { return exception.Message; }

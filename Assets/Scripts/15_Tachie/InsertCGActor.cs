@@ -31,10 +31,19 @@ public sealed class InsertCGActor : MonoBehaviour
     [Min(0f)] [SerializeField] private float defaultDuration = 3f;
     [SerializeField] private List<ImageEntry> images = new List<ImageEntry>();
 
+    [Header("剩餘秒數事件（此 Actor 的所有圖片共用）")]
+    [Tooltip("跑條剩餘多少秒時觸發下方事件，預設 1 秒。以實際跑條時間判定，不等待畫面刷新，也不包含滿格後停留的 0.8 秒。\n" +
+        "0 表示跑條時間用完時觸發。若播放時長不大於門檻，於開始後第一次未暫停的更新觸發。每輪開始時擷取設定，暫停續播沿用。")]
+    [Min(0f)] [SerializeField] private float remainingSecondsToTrigger = 1f;
+    [Tooltip("所有圖片共用，每輪播放達到剩餘秒數門檻時直接觸發一次，不抽機率。\n" +
+        "暫停期間不觸發，續播不重複觸發；重新播放或換圖會重新計算。清圖或停用不補發。可拖入 Pause、換圖或其他場景演出。")]
+    [SerializeField] private UnityEvent onRemainingSecondsReached = new UnityEvent();
+
     private readonly Dictionary<string, ImageEntry> entries =
         new Dictionary<string, ImageEntry>(StringComparer.OrdinalIgnoreCase);
     private InsertCGRefreshSettings refreshSettings;
     private ImageEntry playing;
+    private InsertCGRemainingTimeModel remainingTimeModel;
     private Action<bool> onFinished;
     private double startTime;
     private double duration;
@@ -106,6 +115,19 @@ public sealed class InsertCGActor : MonoBehaviour
         if (playing.pauseSprite != null) SetImage(playing.pauseSprite);
     }
 
+    /// <summary>恢復目前暫停的播放；被其他圖片取代、清除或停用後，舊進度不再保留。</summary>
+    public void Resume()
+    {
+        if (!isActiveAndEnabled || targetImage == null || playing == null || !IsPaused) return;
+        // 平移時間基準，保留跑條、下一個刷新點與滿格停留的剩餘時間。
+        double pausedSeconds = Time.unscaledTimeAsDouble - pausedAt;
+        startTime += pausedSeconds;
+        lastRefreshTime += pausedSeconds;
+        if (fullSince.HasValue) fullSince += pausedSeconds;
+        IsPaused = false;
+        SetImage(playing.sprite);
+    }
+
     internal bool CanResume(string imageID)
     {
         return IsPaused && playing != null && !string.IsNullOrWhiteSpace(imageID) &&
@@ -131,13 +153,7 @@ public sealed class InsertCGActor : MonoBehaviour
 
         if (CanResume(imageID))
         {
-            // 平移時間基準，保留跑條、下一個刷新點與滿格停留的剩餘時間。
-            double pausedSeconds = Time.unscaledTimeAsDouble - pausedAt;
-            startTime += pausedSeconds;
-            lastRefreshTime += pausedSeconds;
-            if (fullSince.HasValue) fullSince += pausedSeconds;
-            IsPaused = false;
-            SetImage(playing.sprite);
+            Resume();
             // 同一輪續播，原本及新加入的等待者都在真正結束時收到通知。
             onFinished += finished;
             return true;
@@ -155,8 +171,17 @@ public sealed class InsertCGActor : MonoBehaviour
             return false;
         }
 
+        InsertCGRemainingTimeModel nextRemainingTimeModel;
+        try { nextRemainingTimeModel = new InsertCGRemainingTimeModel(remainingSecondsToTrigger); }
+        catch (ArgumentOutOfRangeException exception)
+        {
+            Debug.LogWarning($"[InsertCGActor] {actorID} 無法開始播放：{exception.Message}", this);
+            return false;
+        }
+
         var previousFinished = onFinished;
         playing = entry;
+        remainingTimeModel = nextRemainingTimeModel;
         IsPaused = false;
         onFinished = finished;
         duration = secondsToFill;
@@ -178,6 +203,16 @@ public sealed class InsertCGActor : MonoBehaviour
         }
         if (playing == null || IsPaused) return;
         double now = Time.unscaledTimeAsDouble;
+        // 門檻事件與 Slider 刷新節奏分開；即使下一次刷新尚未到，也要準時通知。
+        var currentRemainingTimeModel = remainingTimeModel;
+        if (currentRemainingTimeModel != null && currentRemainingTimeModel.TryTrigger(duration - (now - startTime)))
+        {
+            try { onRemainingSecondsReached?.Invoke(); }
+            catch (Exception exception) { Debug.LogException(exception, this); }
+
+            // 事件可能暫停、換圖、清圖或停用；同圖重播也會建立新 Model，不能繼續更新舊一輪。
+            if (!isActiveAndEnabled || playing == null || IsPaused || remainingTimeModel != currentRemainingTimeModel) return;
+        }
         if (fullSince.HasValue)
         {
             if (now - fullSince.Value >= HoldSeconds) FinishPlayback(true);
@@ -210,6 +245,7 @@ public sealed class InsertCGActor : MonoBehaviour
         var finished = onFinished;
         // 先歸零並釋放本輪狀態，讓事件可立即播放下一張或停用物件。
         playing = null;
+        remainingTimeModel = null;
         IsPaused = false;
         fullSince = null;
         onFinished = null;

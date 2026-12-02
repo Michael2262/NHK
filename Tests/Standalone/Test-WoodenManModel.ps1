@@ -17,9 +17,11 @@ namespace WoodenManModelVerification
         {
             public float Value;
             public float Maximum = 140f;
+            public int Writes;
             public event Action Changed;
             public void Set(float value)
             {
+                Writes++;
                 value = Math.Max(0f, Math.Min(Maximum, value));
                 if (Value == value) return;
                 Value = value;
@@ -28,12 +30,23 @@ namespace WoodenManModelVerification
             public void Add(float amount) => Set((float)Math.Min(Maximum, (double)Value + amount));
         }
 
+        private static readonly Dictionary<Model, AwakeSource> Sources = new Dictionary<Model, AwakeSource>();
+
+        // 測試場景先修改正式來源，再呼叫不帶 Awake 的開始入口；不是 Model 的設定功能。
+        private static void PrepareAndStart(Model model, float value)
+        {
+            Sources[model].Set(value);
+            model.Start(0d);
+        }
+
         private static Model Create(float maximum, float looking, float warningSeconds, float idleSeconds,
-            IReadOnlyList<Model.Stage> stages, Func<double> random = null, AwakeSource source = null)
+            IReadOnlyList<Model.Stage> stages, Func<double> random = null, AwakeSource source = null,
+            float cooldown = 1f)
         {
             source = source ?? new AwakeSource { Maximum = maximum };
             var model = new Model(maximum, looking, warningSeconds, idleSeconds, stages,
-                () => source.Value, source.Set, source.Add, random);
+                () => source.Value, source.Add, random, cooldown);
+            Sources.Add(model, source);
             source.Changed += model.SynchronizeAwareness;
             return model;
         }
@@ -72,7 +85,7 @@ namespace WoodenManModelVerification
                 m.NotifyAction(0d);
                 m.Tick(100d);
                 Check(log.Count == 0 && m.State == Model.PlayState.Inactive, "未啟動卻接受操作。");
-                m.StartOrResume(25f);
+                PrepareAndStart(m, 25f);
                 Check(string.Join(",", log) == "數值:25,階段:0,狀態:Safe", "啟動通知或順序錯誤。");
             });
 
@@ -81,7 +94,7 @@ namespace WoodenManModelVerification
                 var m = Make();
                 int lookingEvents = 0;
                 m.OnStateEntered += state => { if (state == Model.PlayState.Looking) lookingEvents++; };
-                m.StartOrResume(0f);
+                PrepareAndStart(m, 0f);
                 m.NotifyAction(0d);
                 Check(m.State == Model.PlayState.Warning && m.Awareness == 0f, "觸發預告的操作不應套用注視懲罰。");
                 m.Tick(0.5d);
@@ -107,7 +120,7 @@ namespace WoodenManModelVerification
                 });
                 int stagesEntered = 0;
                 m.OnStageEntered += index => stagesEntered++;
-                m.StartOrResume(0f);
+                PrepareAndStart(m, 0f);
                 m.NotifyAction(0d);
                 m.NotifyAction(0.2d);
                 m.NotifyAction(0.8d);
@@ -124,7 +137,7 @@ namespace WoodenManModelVerification
                     new Model.Stage("低", 0f, 1f, 10f, 0f, 0f),
                     new Model.Stage("高", 10f, 0f, 1f, 1f, 1f)
                 });
-                m.StartOrResume(0f);
+                PrepareAndStart(m, 0f);
                 m.NotifyAction(0d);
                 Check(m.StageIndex == 1 && m.State == Model.PlayState.Safe, "本輪不應使用剛跨入階段的預告機率。");
                 m.NotifyAction(0.1d);
@@ -136,7 +149,7 @@ namespace WoodenManModelVerification
                 var draws = new Queue<double>(new[] { 0.1d, 0.1d, 0.9d, 0.1d });
                 var m = Create(100f, 10f, 1f, 4f,
                     new[] { new Model.Stage("測試", 0f, 0.2f, 2f, 0.3f, 0.4f) }, () => draws.Dequeue());
-                m.StartOrResume(0f);
+                PrepareAndStart(m, 0f);
                 m.NotifyAction(0d);
                 m.NotifyAction(0.5d);
                 m.Tick(1d);
@@ -151,7 +164,7 @@ namespace WoodenManModelVerification
                     var m = Make(1f, 5f);
                     int fullEvents = 0;
                     m.OnStateEntered += state => { if (state == Model.PlayState.Full) fullEvents++; };
-                    m.StartOrResume(scenario == 0 ? 95f : 90f);
+                    PrepareAndStart(m, scenario == 0 ? 95f : 90f);
                     m.NotifyAction(0d);
                     if (scenario == 1) m.NotifyAction(0.5d);
                     if (scenario == 2) { m.Tick(1d); m.NotifyAction(1.5d); }
@@ -160,7 +173,7 @@ namespace WoodenManModelVerification
                     Check(m.Awareness == 100f && m.State == Model.PlayState.Full && fullEvents == 1 && !m.IsRunning,
                         "滿值未固定上限或仍繼續運作。");
                     Check(m.GetWarningRemaining(100d) == 0d && m.GetIdleRemaining(100d) == 0d, "滿值應清除倒數。");
-                    m.StartOrResume(95f);
+                    PrepareAndStart(m, 95f);
                     m.NotifyAction(101d);
                     Check(fullEvents == 2, "恢復後再次滿值應可重新通知。");
                 }
@@ -169,22 +182,27 @@ namespace WoodenManModelVerification
             test("停手期限恰好到達時，操作改按安全規則判定", () =>
             {
                 var m = Make();
-                m.StartOrResume(0f);
+                PrepareAndStart(m, 0f);
                 m.NotifyAction(0d);
                 m.Tick(1d);
                 m.NotifyAction(5d);
-                Check(m.Awareness == 0f && m.State == Model.PlayState.Warning, "到期操作不應套用舊的注視懲罰。");
+                Check(m.Awareness == 0f && m.State == Model.PlayState.Safe,
+                    "到期操作應套用安全規則，並因冷卻而不立即觸發預告。");
             });
 
-            test("事件回呼恢復後，舊的預告通知不再發送", () =>
+            test("事件回呼停止並重新開始後，舊的預告通知不再發送", () =>
             {
                 var m = Make(1f, 1f);
-                m.StartOrResume(0f);
+                PrepareAndStart(m, 0f);
                 int warnings = 0;
-                m.OnAwarenessChanged += value => { if (value == 1f) m.StartOrResume(50f); };
+                bool restarted = false;
+                m.OnAwarenessChanged += value =>
+                {
+                    if (value == 1f && !restarted) { restarted = true; m.Stop(); m.Start(0d); }
+                };
                 m.OnStateEntered += state => { if (state == Model.PlayState.Warning) warnings++; };
                 m.NotifyAction(0d);
-                Check(m.State == Model.PlayState.Safe && m.Awareness == 50f && warnings == 0,
+                Check(m.State == Model.PlayState.Safe && m.Awareness == 1f && warnings == 0,
                     "恢復後仍發出舊的預告事件。");
             });
 
@@ -195,7 +213,7 @@ namespace WoodenManModelVerification
                 m.OnAwarenessChanged += value => m.Stop();
                 m.OnStageEntered += index => trailingEvents++;
                 m.OnStateEntered += state => trailingEvents++;
-                m.StartOrResume(0f);
+                PrepareAndStart(m, 0f);
                 Check(m.State == Model.PlayState.Inactive && trailingEvents == 0, "停用後不應再通知安全演出。");
             });
 
@@ -205,16 +223,16 @@ namespace WoodenManModelVerification
                 m.OnAwarenessChanged += value => m.NotifyAction(0d);
                 m.OnStateEntered += state =>
                 {
-                    if (state == Model.PlayState.Safe) m.StartOrResume(30f);
-                    if (state == Model.PlayState.Full) m.StartOrResume(50f);
+                    if (state == Model.PlayState.Safe) m.Start(0d);
+                    if (state == Model.PlayState.Full) PrepareAndStart(m, 50f);
                 };
-                m.StartOrResume(95f);
+                PrepareAndStart(m, 95f);
                 Check(m.Awareness == 95f, "啟動回呼不應重入操作或遞迴啟動。");
                 m.NotifyAction(0d);
                 Check(m.Awareness == 50f && m.State == Model.PlayState.Safe, "滿值事件應可恢復。");
             });
 
-            test("無效設定及恢復值被拒絕；設定清單建立快照", () =>
+            test("無效設定被拒絕；設定清單建立快照", () =>
             {
                 ExpectInvalid(() => Make(lookingAmount: 0f));
                 ExpectInvalid(() => Make(normalChance: float.NaN));
@@ -230,37 +248,36 @@ namespace WoodenManModelVerification
                 var definitions = new[] { new Model.Stage("原始", 0f, 0f, 0f, 0f, 0f) };
                 var m = Create(100f, 10f, 1f, 4f, definitions);
                 definitions[0] = new Model.Stage("外部變更", 0f, 1f, 90f, 1f, 1f);
-                m.StartOrResume(20f);
-                ExpectInvalid(() => m.StartOrResume(float.NaN));
-                ExpectInvalid(() => m.StartOrResume(-1f));
-                ExpectInvalid(() => m.StartOrResume(100f));
+                PrepareAndStart(m, 20f);
                 m.NotifyAction(0d);
                 Check(m.Awareness == 20f && m.StageName == "原始" && m.State == Model.PlayState.Safe,
-                    "無效恢復或外部清單修改不應破壞當前狀態。");
+                    "外部清單修改不應破壞當前狀態。");
             });
 
             test("停用後不自動恢復；同場景不同 Model 互不影響", () =>
             {
                 var a = Make();
                 var b = Make();
-                a.StartOrResume(10f);
-                b.StartOrResume(20f);
+                PrepareAndStart(a, 10f);
+                PrepareAndStart(b, 20f);
                 a.NotifyAction(0d);
                 a.Stop();
                 a.Tick(10d);
                 a.NotifyAction(10d);
                 Check(a.State == Model.PlayState.Inactive && b.State == Model.PlayState.Safe && b.Awareness == 20f,
                     "停用或另一個 Model 的操作不應互相污染。");
-                a.StartOrResume(0f);
-                Check(a.State == Model.PlayState.Safe && a.Awareness == 0f, "明確恢復應可重新開始。");
+                a.Start(10d);
+                Check(a.State == Model.PlayState.Safe && a.Awareness == 10f, "明確開始應保留原值。");
             });
-            test("操作與恢復直接讀寫外部 Awake，沒有第二份遊戲數值", () =>
+            test("操作直接讀寫外部 Awake，開始保留現值，沒有第二份遊戲數值", () =>
             {
                 var source = new AwakeSource();
                 var m = Create(140f, 10f, 1f, 4f,
                     new[] { new Model.Stage("測試", 0f, 1f, 5f, 0f, 0f) }, source: source);
-                m.StartOrResume(50f);
-                Check(source.Value == 50f, "恢復沒有寫入角色。");
+                source.Set(50f);
+                int writes = source.Writes;
+                m.Start(0d);
+                Check(source.Value == 50f && source.Writes == writes, "開始不應寫入角色。");
                 m.NotifyAction(0d);
                 Check(source.Value == 55f && m.Awareness == 55f, "操作沒有寫入角色。");
                 source.Set(90f);
@@ -280,7 +297,7 @@ namespace WoodenManModelVerification
                 var m = Create(140f, 10f, 1f, 4f, stages, source: source);
                 int full = 0;
                 m.OnStateEntered += state => { if (state == Model.PlayState.Full) full++; };
-                m.StartOrResume(0f);
+                PrepareAndStart(m, 0f);
                 for (int i = 1; i < 6; i++)
                 {
                     source.Set(i * 20f - 0.01f);
@@ -295,7 +312,7 @@ namespace WoodenManModelVerification
                 m.NotifyAction(10d);
                 source.Set(140f);
                 Check(full == 1, "未恢復時不應再次發出滿值事件。");
-                m.StartOrResume(50f);
+                PrepareAndStart(m, 50f);
                 source.Set(140f);
                 Check(full == 2, "明確恢復後應能再次滿值。");
             });
@@ -310,7 +327,7 @@ namespace WoodenManModelVerification
                         new Model.Stage("低", 0f, 0f, 0f, 1f, 0f),
                         new Model.Stage("高", 60f, 0f, 0f, 1f, 1f)
                     }, source: source);
-                    m.StartOrResume(70f);
+                    PrepareAndStart(m, 70f);
                     m.NotifyAction(0d);
                     source.Set(10f);
                     Check(m.State == Model.PlayState.Warning && m.GetWarningRemaining(0.5d) == 0.5d,
@@ -334,14 +351,14 @@ namespace WoodenManModelVerification
                     new[] { new Model.Stage("測試", 0f, 1f, 5f, 1f, 1f) }, source: source);
                 int warnings = 0;
                 m.OnStateEntered += state => { if (state == Model.PlayState.Warning) warnings++; };
-                m.StartOrResume(0f);
+                PrepareAndStart(m, 0f);
                 source.Changed += () => { if (source.Value == 5f) m.Stop(); };
                 m.NotifyAction(0d);
                 Check(m.State == Model.PlayState.Inactive && warnings == 0, "寫入回呼停用後仍發出預告。");
-                m.StartOrResume(50f);
-                source.Changed += () => { if (source.Value == 55f) m.StartOrResume(20f); };
+                PrepareAndStart(m, 50f);
+                source.Changed += () => { if (source.Value == 55f) { m.Stop(); m.Start(1d); } };
                 m.NotifyAction(1d);
-                Check(source.Value == 20f && m.State == Model.PlayState.Safe && warnings == 0,
+                Check(source.Value == 55f && m.State == Model.PlayState.Safe && warnings == 0,
                     "寫入回呼恢復後仍處理舊操作。");
             });
 
@@ -356,7 +373,7 @@ namespace WoodenManModelVerification
                     if (state == Model.PlayState.Full) full++;
                     if (state == Model.PlayState.Warning) warnings++;
                 };
-                m.StartOrResume(135f);
+                PrepareAndStart(m, 135f);
                 m.OnAwarenessChanged += value => { if (value == 140f) source.Set(50f); };
                 m.NotifyAction(0d);
                 Check(m.State == Model.PlayState.Full && source.Value == 50f && full == 1 && warnings == 0,
@@ -368,7 +385,7 @@ namespace WoodenManModelVerification
                 var source = new AwakeSource();
                 var m = Create(140f, 10f, 1f, 4f,
                     new[] { new Model.Stage("測試", 0f, 1f, 5f, 1f, 1f) }, source: source);
-                m.StartOrResume(50f);
+                PrepareAndStart(m, 50f);
                 source.Changed += () => { if (source.Value == 55f) source.Set(140f); };
                 m.NotifyAction(0d);
                 Check(m.Awareness == 140f && m.State == Model.PlayState.Full,
@@ -383,7 +400,7 @@ namespace WoodenManModelVerification
                         new[] { new Model.Stage("測試", 0f, 0f, 0f, 1f, 1f) }, source: source);
                     int looking = 0;
                     m.OnStateEntered += state => { if (state == Model.PlayState.Looking) looking++; };
-                    m.StartOrResume(0f);
+                    PrepareAndStart(m, 0f);
                     m.NotifyAction(0d);
                     // 模擬 HeroineStatusModel 先呼叫跨階事件、之後才呼叫 Awake 事件。
                     source.Value = 140f;
@@ -392,6 +409,413 @@ namespace WoodenManModelVerification
                     Check(m.State == Model.PlayState.Full && looking == 0,
                         "正式 Awake 已滿時不應先派發回頭事件。");
                 }
+            });
+            test("開始、暫停、接續與停止完全不寫入 Awake", () =>
+            {
+                var source = new AwakeSource { Value = 37f };
+                var m = Create(140f, 10f, 1f, 4f,
+                    new[] { new Model.Stage("測試", 0f, 1f, 5f, 1f, 1f) }, source: source);
+                m.Pause(0d);
+                m.Stop();
+                m.Start(1d);
+                m.Start(2d);
+                m.Pause(3d);
+                m.NotifyAction(4d);
+                m.Tick(50d);
+                m.Start(50d);
+                m.Stop();
+                m.Start(60d);
+                Check(source.Value == 37f && source.Writes == 0 && m.IsRunning,
+                    "控制入口或暫停中的操作修改了 Awake。");
+            });
+
+            test("預告暫停保留剩餘時間，接續不重播預告或重抽機率", () =>
+            {
+                int draws = 0, warnings = 0;
+                var m = Create(140f, 10f, 1f, 4f,
+                    new[] { new Model.Stage("測試", 0f, 0f, 0f, 1f, 0.5f) }, () => { draws++; return 0.1d; });
+                m.OnStateEntered += state => { if (state == Model.PlayState.Warning) warnings++; };
+                m.Start(0d);
+                m.NotifyAction(0d);
+                m.Pause(0.25d);
+                m.Pause(30d);
+                m.Tick(100d);
+                m.NotifyAction(100d);
+                Check(m.IsPaused && !m.IsRunning && m.State == Model.PlayState.Warning
+                    && m.GetWarningRemaining(100d) == 0.75d && draws == 0, "暫停沒有凍結預告。");
+                m.Start(100d);
+                m.Start(100.5d);
+                m.Tick(100.5d);
+                Check(m.GetWarningRemaining(100.5d) == 0.25d && warnings == 1 && draws == 0,
+                    "接續或重複開始重設預告／重播事件。");
+                m.Tick(100.75d);
+                Check(m.State == Model.PlayState.Looking && draws == 1, "接續未依剩餘時間判定回頭。");
+            });
+
+            test("注視暫停保留停手倒數，接續後新操作才延長", () =>
+            {
+                var m = Make();
+                int looking = 0;
+                m.OnStateEntered += state => { if (state == Model.PlayState.Looking) looking++; };
+                m.Start(0d);
+                m.NotifyAction(0d);
+                m.Tick(1d);
+                m.NotifyAction(2d);
+                m.Pause(3.5d);
+                m.Tick(100d);
+                m.NotifyAction(100d);
+                Check(m.GetIdleRemaining(100d) == 2.5d && m.Awareness == 10f, "暫停未保留注視倒數。");
+                m.Start(100d);
+                Check(looking == 1 && m.GetIdleRemaining(100d) == 2.5d, "接續重播注視或重設時間。");
+                m.NotifyAction(101d);
+                Check(m.Awareness == 20f && m.GetIdleRemaining(101d) == 4d, "新操作未延長停手倒數。");
+                m.Tick(105d);
+                Check(m.State == Model.PlayState.Safe && m.Awareness == 20f, "接續後未正常解除檢查。");
+            });
+
+            test("安全狀態可暫停；停止暫停中的遊戲後，開始為新一輪", () =>
+            {
+                var m = Make();
+                int safe = 0;
+                m.OnStateEntered += state => { if (state == Model.PlayState.Safe) safe++; };
+                PrepareAndStart(m, 42f);
+                m.Pause(0d);
+                m.NotifyAction(50d);
+                m.Start(50d);
+                Check(m.State == Model.PlayState.Safe && safe == 1, "安全接續不應重播演出。");
+                m.NotifyAction(50d);
+                m.Pause(50.25d);
+                m.Stop();
+                Check(!m.IsPaused && m.State == Model.PlayState.Inactive && m.StageIndex == -1
+                    && m.GetWarningRemaining(100d) == 0d && safe == 1, "停止未清除判定，或誤發安全事件。");
+                m.Start(100d);
+                Check(m.State == Model.PlayState.Safe && safe == 2 && m.Awareness == 42f,
+                    "停止後開始應使用現有 Awake 進入新一輪。");
+            });
+
+            test("暫停期間外部 Awake 變動，接續才同步階段與滿值", () =>
+            {
+                var source = new AwakeSource { Value = 10f };
+                var m = Create(140f, 10f, 1f, 4f, new[]
+                {
+                    new Model.Stage("低", 0f, 0f, 0f, 1f, 1f),
+                    new Model.Stage("高", 60f, 0f, 0f, 1f, 1f)
+                }, source: source);
+                int full = 0, values = 0;
+                m.OnAwarenessChanged += value => values++;
+                m.OnStateEntered += state => { if (state == Model.PlayState.Full) full++; };
+                m.Start(0d);
+                m.NotifyAction(0d);
+                m.Pause(0.25d);
+                source.Set(70f);
+                Check(m.Awareness == 70f && m.StageIndex == 0 && values == 1, "暫停中不應判定跨階。");
+                m.Start(50d);
+                Check(m.StageIndex == 1 && m.Awareness == 70f && m.GetWarningRemaining(50d) == 0.75d
+                    && values == 2, "接續未同步現值，或覆寫 Awake／預告時間。");
+                m.Pause(50d);
+                source.Set(140f);
+                Check(m.IsPaused && full == 0, "暫停中不應派送滿值。");
+                int writes = source.Writes;
+                m.Start(100d);
+                Check(m.State == Model.PlayState.Full && !m.IsPaused && full == 1
+                    && m.GetWarningRemaining(100d) == 0d && source.Writes == writes,
+                    "接續未按目前 Awake 滿值停止，或有寫入。");
+            });
+
+            test("開始時已滿值只通知一次；降低 Awake 後可明確開始並再次滿值", () =>
+            {
+                var source = new AwakeSource { Value = 140f };
+                var m = Create(140f, 10f, 1f, 4f,
+                    new[] { new Model.Stage("測試", 0f, 1f, 5f, 1f, 1f) }, source: source);
+                int full = 0, safe = 0;
+                m.OnStateEntered += state =>
+                {
+                    if (state == Model.PlayState.Full) full++;
+                    if (state == Model.PlayState.Safe) safe++;
+                };
+                m.Start(0d);
+                m.Start(1d);
+                m.Pause(2d);
+                m.Start(3d);
+                Check(full == 1 && safe == 0 && !m.IsPaused && source.Writes == 0, "開始滿值時重複通知或改值。");
+                source.Set(135f);
+                Check(m.State == Model.PlayState.Full, "外部降值不應自動開始。");
+                m.Start(4d);
+                Check(safe == 1 && m.Awareness == 135f && source.Writes == 1, "開始應保留外部設定值。");
+                m.NotifyAction(4d);
+                Check(full == 2, "重新開始後無法再次滿值。");
+            });
+
+            test("回呼中暫停取消舊通知，接續補發尚未送出的狀態且不重播數值", () =>
+            {
+                var m = Make(1f, 1f);
+                m.Start(0d);
+                int values = 0, warnings = 0;
+                m.OnAwarenessChanged += value => { values++; m.Pause(0d); };
+                m.OnStateEntered += state => { if (state == Model.PlayState.Warning) warnings++; };
+                m.NotifyAction(0d);
+                Check(m.IsPaused && warnings == 0, "暫停後仍派發舊通知。");
+                m.Start(100d);
+                Check(!m.IsPaused && warnings == 1 && values == 1 && m.GetWarningRemaining(100d) == 1d,
+                    "接續遺失未送出的狀態或重播數值而再次暫停。");
+            });
+
+            test("寫入 Awake 的外部回呼暫停時，接續才處理最終滿值", () =>
+            {
+                var source = new AwakeSource { Value = 135f };
+                var m = Create(140f, 10f, 1f, 4f,
+                    new[] { new Model.Stage("測試", 0f, 1f, 5f, 1f, 1f) }, source: source);
+                int full = 0;
+                m.OnStateEntered += state => { if (state == Model.PlayState.Full) full++; };
+                m.Start(0d);
+                source.Changed += () => m.Pause(0d);
+                m.NotifyAction(0d);
+                Check(m.IsPaused && full == 0 && source.Value == 140f, "外部暫停未中斷舊操作。");
+                m.Start(100d);
+                Check(full == 1 && m.State == Model.PlayState.Full && source.Writes == 1,
+                    "接續未處理最終滿值，或控制入口再度寫入 Awake。");
+            });
+
+            test("到期當下暫停保留零秒，接續後才推進；無效時間不改變狀態", () =>
+            {
+                var m = Make();
+                m.Start(double.NaN);
+                Check(m.State == Model.PlayState.Inactive, "無效時間不應開始。");
+                m.Start(0d);
+                m.NotifyAction(0d);
+                m.Pause(double.PositiveInfinity);
+                Check(!m.IsPaused, "無效時間不應暫停。");
+                m.Pause(1d);
+                Check(m.IsPaused && m.GetWarningRemaining(100d) == 0d && m.State == Model.PlayState.Warning,
+                    "到期暫停不應偷偷推進判定。");
+                m.Start(double.NaN);
+                Check(m.IsPaused, "無效時間不應接續。");
+                m.Start(100d);
+                m.Tick(100d);
+                Check(m.State == Model.PlayState.Looking && m.GetIdleRemaining(100d) == 4d,
+                    "零秒預告接續後應正常回頭。");
+            });
+            test("預告期間不重播；假預告結束後冷卻一秒，操作仍增加 Awake", () =>
+            {
+                int draws = 0, warnings = 0;
+                var m = Create(140f, 10f, 1f, 4f,
+                    new[] { new Model.Stage("測試", 0f, 1f, 1f, 0.5f, 0f) }, () => { draws++; return 0d; });
+                m.OnStateEntered += state => { if (state == Model.PlayState.Warning) warnings++; };
+                m.Start(0d);
+                m.NotifyAction(0d);
+                m.NotifyAction(0.25d);
+                m.NotifyAction(0.75d);
+                Check(warnings == 1 && draws == 1 && m.GetWarningRemaining(0.75d) == 0.25d,
+                    "預告期間重抽、重播或延長了預告。");
+                // 操作先推進到期的假預告，這次操作也必須受冷卻限制。
+                m.NotifyAction(1d);
+                m.NotifyAction(1.5d);
+                m.NotifyAction(1.999d);
+                Check(m.State == Model.PlayState.Safe && warnings == 1 && draws == 1 && m.Awareness == 6f,
+                    "冷卻中觸發或抽選了預告，或阻擋了正常 Awake 增加。");
+                m.NotifyAction(2d);
+                Check(m.State == Model.PlayState.Warning && warnings == 2 && draws == 2,
+                    "冷卻滿一秒後應可由新操作再次觸發預告，操作不應延長冷卻。");
+            });
+
+            test("真預告後注視正常加值，注視解除時重新冷卻一秒", () =>
+            {
+                foreach (float idle in new[] { 0.25f, 4f })
+                {
+                    var m = Create(140f, 10f, 1f, idle,
+                        new[] { new Model.Stage("測試", 0f, 1f, 1f, 1f, 1f) });
+                    int warnings = 0;
+                    m.OnStateEntered += state => { if (state == Model.PlayState.Warning) warnings++; };
+                    m.Start(0d);
+                    m.NotifyAction(0d);
+                    m.Tick(1d);
+                    m.NotifyAction(1.125d);
+                    Check(m.State == Model.PlayState.Looking && m.Awareness == 11f,
+                        "預告結束後的冷卻不應阻擋注視加值。");
+                    double endedAt = 1.125d + idle;
+                    m.Tick(endedAt);
+                    m.NotifyAction(endedAt);
+                    m.NotifyAction(endedAt + 0.999d);
+                    Check(m.State == Model.PlayState.Safe && warnings == 1 && m.Awareness == 13f,
+                        "注視解除應重新起算冷卻，不能沿用預告結束的冷卻期限。");
+                    m.NotifyAction(endedAt + 1d);
+                    Check(m.State == Model.PlayState.Warning && warnings == 2, "注視解除滿一秒後應可預告。");
+                }
+            });
+
+            test("冷卻隨暫停凍結，接續與重複 Start 不跳過或重設冷卻", () =>
+            {
+                var m = Make(lookingChance: 0f);
+                m.Start(0d);
+                m.NotifyAction(0d);
+                m.Tick(1d);
+                m.Pause(1.25d);
+                m.Tick(100d);
+                m.NotifyAction(100d);
+                m.Start(100d);
+                m.Start(100.5d);
+                m.NotifyAction(100.5d);
+                Check(m.State == Model.PlayState.Safe, "暫停後接續跳過了剩餘冷卻。");
+                m.NotifyAction(100.75d);
+                Check(m.State == Model.PlayState.Warning, "接續應只保留原剩餘冷卻，不重新起算一秒。");
+            });
+
+            test("冷卻中仍可滿值；停止或滿值後開始新一輪不沿用舊冷卻", () =>
+            {
+                var m = Make(1f, 5f, lookingChance: 0f);
+                int full = 0;
+                m.OnStateEntered += state => { if (state == Model.PlayState.Full) full++; };
+                PrepareAndStart(m, 90f);
+                m.NotifyAction(0d);
+                m.Tick(1d);
+                m.NotifyAction(1.25d);
+                Check(m.State == Model.PlayState.Full && full == 1, "冷卻不應阻擋 Awake 滿值判定。");
+                Sources[m].Set(10f);
+                m.Start(1.5d);
+                m.NotifyAction(1.5d);
+                Check(m.State == Model.PlayState.Warning, "滿值後開始新一輪仍殘留舊冷卻。");
+                m.Tick(2.5d);
+                m.Stop();
+                float before = m.Awareness;
+                m.Start(2.75d);
+                Check(m.Awareness == before, "開始新一輪不應修改 Awake。");
+                m.NotifyAction(2.75d);
+                Check(m.State == Model.PlayState.Warning, "Stop 後開始仍殘留舊冷卻。");
+            });
+
+            test("延遲處理到期狀態時，冷卻從實際演出轉換時間起算", () =>
+            {
+                var m = Make(lookingChance: 0f);
+                m.Start(0d);
+                m.NotifyAction(0d);
+                m.Tick(10d);
+                m.NotifyAction(10.5d);
+                Check(m.State == Model.PlayState.Safe, "延遲結束預告時不應跳過冷卻。");
+                m.NotifyAction(11d);
+                Check(m.State == Model.PlayState.Warning, "實際結束預告滿一秒後應可觸發。");
+            });
+            test("自訂冷卻長度同時套用於預告結束與注視解除", () =>
+            {
+                foreach (float seconds in new[] { 0.25f, 2.5f })
+                foreach (float looking in new[] { 0f, 1f })
+                {
+                    var m = Create(140f, 10f, 1f, 0.5f,
+                        new[] { new Model.Stage("測試", 0f, 0f, 0f, 1f, looking) }, cooldown: seconds);
+                    m.Start(0d);
+                    m.NotifyAction(0d);
+                    m.Tick(1d);
+                    double endedAt = 1d;
+                    if (looking == 1f) { endedAt = 1.5d; m.Tick(endedAt); }
+                    m.NotifyAction(endedAt + seconds - 0.125d);
+                    Check(m.State == Model.PlayState.Safe, "未滿自訂冷卻時間就再次預告。");
+                    m.NotifyAction(endedAt + seconds);
+                    Check(m.State == Model.PlayState.Warning, "未使用自訂冷卻長度。");
+                }
+            });
+
+            test("零秒只取消結束後的冷卻，預告中仍不重播", () =>
+            {
+                var m = Create(140f, 10f, 1f, 4f,
+                    new[] { new Model.Stage("測試", 0f, 0f, 0f, 1f, 0f) }, cooldown: 0f);
+                int warnings = 0;
+                m.OnStateEntered += state => { if (state == Model.PlayState.Warning) warnings++; };
+                m.Start(0d);
+                m.NotifyAction(0d);
+                m.NotifyAction(0.5d);
+                Check(warnings == 1 && m.GetWarningRemaining(0.5d) == 0.5d, "零秒冷卻不應改變預告中的限制。");
+                m.NotifyAction(1d);
+                Check(warnings == 2 && m.State == Model.PlayState.Warning, "零秒冷卻應允許結束後立即再次預告。");
+            });
+
+            test("負值與非有限冷卻時間被拒絕", () =>
+            {
+                var stages = new[] { new Model.Stage("測試", 0f, 0f, 0f, 1f, 0f) };
+                foreach (float seconds in new[] { -1f, float.NaN, float.PositiveInfinity, float.NegativeInfinity })
+                    ExpectInvalid(() => Create(140f, 10f, 1f, 4f, stages, cooldown: seconds));
+            });
+            test("禁止注視仍接受操作、增加 Awake 與預告，預告結束回安全並冷卻", () =>
+            {
+                var m = Make(1f, 1f);
+                Check(m.CanTriggerLooking, "注視觸發預設應開啟。");
+                m.CanTriggerLooking = false;
+                int warnings = 0, looking = 0, safe = 0;
+                m.OnStateEntered += state =>
+                {
+                    if (state == Model.PlayState.Warning) warnings++;
+                    if (state == Model.PlayState.Looking) looking++;
+                    if (state == Model.PlayState.Safe) safe++;
+                };
+                m.Start(0d);
+                m.NotifyAction(0d);
+                m.NotifyAction(0.5d);
+                Check(m.IsRunning && !m.IsPaused && warnings == 1 && m.Awareness == 2f,
+                    "禁止注視不應停用操作、Awake 增加或預告。");
+                m.Tick(1d);
+                m.NotifyAction(1.5d);
+                Check(m.State == Model.PlayState.Safe && looking == 0 && safe == 2 && m.Awareness == 3f,
+                    "禁止注視時不應回頭，且須保留安全事件、冷卻與平常加值。");
+                m.NotifyAction(2d);
+                Check(m.State == Model.PlayState.Warning && warnings == 2, "禁止注視不應禁止下一次預告。");
+            });
+
+            test("預告中可切換注視權限，依結束當下設定判定且不重設時間", () =>
+            {
+                for (int scenario = 0; scenario < 2; scenario++)
+                {
+                    var m = Make();
+                    m.CanTriggerLooking = scenario == 0;
+                    m.Start(0d);
+                    m.NotifyAction(0d);
+                    m.Tick(0.5d);
+                    m.CanTriggerLooking = scenario != 0;
+                    Check(m.State == Model.PlayState.Warning && m.GetWarningRemaining(0.5d) == 0.5d,
+                        "切換權限不應取消或重設預告。");
+                    m.Tick(1d);
+                    Check(m.State == (scenario == 0 ? Model.PlayState.Safe : Model.PlayState.Looking),
+                        "沒有依預告結束當下的權限判定。");
+                }
+            });
+
+            test("注視開始後關閉權限不解除注視，也不改變注視加值與解除冷卻", () =>
+            {
+                var m = Make();
+                m.Start(0d);
+                m.NotifyAction(0d);
+                m.Tick(1d);
+                m.CanTriggerLooking = false;
+                Check(m.State == Model.PlayState.Looking && m.GetIdleRemaining(1d) == 4d && m.Awareness == 0f,
+                    "關閉觸發權限不應解除已開始的注視或改值。");
+                m.NotifyAction(2d);
+                Check(m.State == Model.PlayState.Looking && m.Awareness == 10f && m.GetIdleRemaining(2d) == 4d,
+                    "已開始的注視應維持原本加值與倒數規則。");
+                m.Tick(6d);
+                m.NotifyAction(6.5d);
+                Check(m.State == Model.PlayState.Safe, "注視解除仍應冷卻。");
+                m.NotifyAction(7d);
+                m.Tick(8d);
+                Check(m.State == Model.PlayState.Safe, "下一次預告不應再次進入注視。");
+            });
+
+            test("禁止注視不會解除暫停，也不阻擋滿值與下一輪啟動", () =>
+            {
+                var m = Make(1f, 5f);
+                PrepareAndStart(m, 90f);
+                m.NotifyAction(0d);
+                m.Pause(0.25d);
+                m.CanTriggerLooking = false;
+                m.Tick(100d);
+                Check(m.IsPaused && m.GetWarningRemaining(100d) == 0.75d, "切換注視權限不應解除暫停。");
+                m.Start(100d);
+                m.Tick(100.75d);
+                Check(m.State == Model.PlayState.Safe, "接續後應使用目前注視權限。");
+                m.NotifyAction(101d);
+                Check(m.State == Model.PlayState.Full && m.Awareness == 100f, "禁止注視仍應正常滿值停止。");
+                Sources[m].Set(10f);
+                m.Start(102d);
+                m.NotifyAction(102d);
+                m.Tick(103d);
+                Check(!m.CanTriggerLooking && m.IsRunning && m.State == Model.PlayState.Safe,
+                    "開始新一輪不應擅自開啟注視權限。");
             });
             return results.ToArray();
         }

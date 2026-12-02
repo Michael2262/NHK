@@ -11,14 +11,15 @@ public sealed class WoodenManBehaviourEditor : Editor
     {
         serializedObject.Update();
         using (new EditorGUI.DisabledScope(true)) Draw("m_Script", "腳本");
-        EditorGUILayout.HelpBox("場景先呼叫 StartOrResume(float) 啟動，再以 NotifyAction() 通知操作。\n" +
+        EditorGUILayout.HelpBox("場景以 StartGame() 開始／接續，以 Pause() 暫停，以 Stop() 結束本輪。\n" +
+            "三種控制都不修改角色 Awake；以 NotifyAction() 通知操作才會依規則增加 Awake。\n" +
             "預告與停手倒數跟隨 Time.timeScale；停手只停止操作通知，請保持此元件啟用。\n" +
-            "警覺值直接使用角色 Awake；StartOrResume 會設定角色 Awake。\n" +
-            "停用、換角或讀檔會停止本局，之後需重新呼叫 StartOrResume。", MessageType.Info);
+            "Pause 保留狀態與剩餘時間，接續不重播演出；外部 Awake 變更延至接續時判定。\n" +
+            "Stop、停用、換角或讀檔會清除本輪，之後需重新呼叫 StartGame。", MessageType.Info);
 
+        Heading("① 基本規則");
         using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
         {
-            Heading("① 基本規則");
             Draw("heroineID", "角色／Behaviour ID");
             EditorGUILayout.HelpBox("Sequencer 以此 ID 尋找本元件，Awake 也使用同一角色。\n" +
                 "ID 區分大小寫；已載入場景中同一 ID 只能有一個啟用中的 WoodenManBehaviour。", MessageType.None);
@@ -27,6 +28,7 @@ public sealed class WoodenManBehaviourEditor : Editor
             Draw("lookingIncrease", "注視時 Awake 增加量");
             Draw("warningSeconds", "預告時間（秒）");
             Draw("idleSeconds", "停手解除時間（秒）");
+            Draw("warningCooldownSeconds", "預告冷卻時間（秒）");
 
             Heading("② 警覺階段清單");
             SerializedProperty mode = serializedObject.FindProperty("stageMode");
@@ -60,6 +62,10 @@ public sealed class WoodenManBehaviourEditor : Editor
         using (new EditorGUI.DisabledScope(true))
         {
             EditorGUILayout.Toggle("是否接受判定", behaviour.IsRunning);
+            EditorGUILayout.Toggle("是否暫停", behaviour.IsPaused);
+            EditorGUILayout.Toggle(new GUIContent("是否能觸發注視",
+                "目前的注視觸發權限，與是否接受判定不同。關閉時預告仍會發生，但結束後不會進入注視；已開始的注視不受影響。"),
+                behaviour.CanTriggerLooking);
             EditorGUILayout.TextField("目前狀態", StateLabel(behaviour.CurrentState));
             EditorGUILayout.FloatField("角色 Awake／警覺值", behaviour.Awareness);
             EditorGUILayout.TextField("目前警覺階段", behaviour.CurrentStageIndex < 0
@@ -139,9 +145,16 @@ public sealed class WoodenManBehaviourEditor : Editor
     }
 
     private void Draw(string property, string label)
-        => EditorGUILayout.PropertyField(serializedObject.FindProperty(property), new GUIContent(label), true);
+    {
+        SerializedProperty field = serializedObject.FindProperty(property);
+        // 自訂中文標籤時保留欄位的 Tooltip，讓說明只在滑鼠懸浮時顯示。
+        EditorGUILayout.PropertyField(field, new GUIContent(label, field.tooltip), true);
+    }
     private static void DrawRelative(SerializedProperty parent, string property, string label)
-        => EditorGUILayout.PropertyField(parent.FindPropertyRelative(property), new GUIContent(label), true);
+    {
+        SerializedProperty field = parent.FindPropertyRelative(property);
+        EditorGUILayout.PropertyField(field, new GUIContent(label, field.tooltip), true);
+    }
     private static void Heading(string label)
     {
         EditorGUILayout.Space();
@@ -155,7 +168,7 @@ public sealed class WoodenManBehaviourEditor : Editor
             case WoodenManModel.PlayState.Warning: return "預告";
             case WoodenManModel.PlayState.Looking: return "注視";
             case WoodenManModel.PlayState.Full: return "滿值停止";
-            default: return "未啟動／已停用";
+            default: return "未啟動／已停止";
         }
     }
 }

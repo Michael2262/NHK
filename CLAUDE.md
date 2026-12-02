@@ -167,8 +167,11 @@ public List<HeroineSaveData> HeroineSaveDataList; // value（與 IDs 同 index �
   `IsGhostActive` / `IsGhostActiveByID` Lua 函式不再提供；`WoodenMan(...)` 名稱改由新版指令使用。
   新版位於 `20_NhkMiniGame/20_2WoodenMan`，直接使用正式角色 Awake；
   `WoodenManBehaviour.ID` 與 `HeroineID` 共用同一欄位。
-  使用 `WoodenMan(StartOrResume, 角色ID, Awake數值)` 或
-  `WoodenMan(NotifyAction, 角色ID)`；查找只接受已載入場景中唯一啟用的對象。
+  使用 `WoodenMan(Start, 角色ID)`、`WoodenMan(Pause, 角色ID)`、
+  `WoodenMan(Stop, 角色ID)` 與 `WoodenMan(NotifyAction, 角色ID)`；
+  Start 在暫停時接續原狀態與剩餘倒數，Stop 清除本輪，三種控制都不修改 Awake。
+  UnityEvent／C# 的開始方法為 `StartGame()`，避免 Unity 自動呼叫 `Start()`。
+  滿值後需由場景降低 Awake 再明確開始；查找只接受已載入場景中唯一啟用的對象。
   資產殘留與搬移步驟見 `Docs/WoodenMan-retirement.txt`，不得為舊參照恢復退役實作。
 
 ---

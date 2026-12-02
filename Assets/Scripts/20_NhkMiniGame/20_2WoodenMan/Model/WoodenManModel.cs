@@ -31,12 +31,16 @@ public sealed class WoodenManModel
     private readonly Stage[] stages;
     private readonly Func<double> nextRandom;
     private readonly Func<float> readAwareness;
-    private readonly Action<float> setAwareness;
     private readonly Action<float> addAwareness;
     private readonly float lookingIncrease;
     private readonly double warningSeconds;
     private readonly double idleSeconds;
+    // 啟動時擷取設定；預告結束與注視解除共用此冷卻長度。
+    private readonly double warningCooldownSeconds;
     private double expiresAt;
+    private double pausedRemaining;
+    private double warningCooldownExpiresAt;
+    private double pausedWarningCooldownRemaining;
     private float pendingLookingChance;
     private bool processing;
     private bool starting;
@@ -52,7 +56,11 @@ public sealed class WoodenManModel
     public int StageIndex { get; private set; } = -1;
     public string StageName => StageIndex < 0 ? string.Empty : stages[StageIndex].Name;
     public PlayState State { get; private set; } = PlayState.Inactive;
-    public bool IsRunning => State == PlayState.Safe || State == PlayState.Warning || State == PlayState.Looking;
+    public bool IsPaused { get; private set; }
+    /// <summary>只控制預告結束時能否進入注視；不暫停判定，也不解除已開始的注視。</summary>
+    public bool CanTriggerLooking { get; set; } = true;
+    public bool IsRunning => !IsPaused
+        && (State == PlayState.Safe || State == PlayState.Warning || State == PlayState.Looking);
     public int Revision { get; private set; }
 
     public event Action<float> OnAwarenessChanged;
@@ -61,16 +69,16 @@ public sealed class WoodenManModel
 
     public WoodenManModel(float maxAwareness, float lookingIncrease, float warningSeconds,
         float idleSeconds, IReadOnlyList<Stage> definitions, Func<float> readAwareness,
-        Action<float> setAwareness, Action<float> addAwareness, Func<double> nextRandom = null)
+        Action<float> addAwareness, Func<double> nextRandom = null, float warningCooldownSeconds = 1f)
     {
-        ValidateSettings(maxAwareness, lookingIncrease, warningSeconds, idleSeconds, definitions);
+        ValidateSettings(maxAwareness, lookingIncrease, warningSeconds, idleSeconds, definitions, warningCooldownSeconds);
         this.readAwareness = readAwareness ?? throw new ArgumentNullException(nameof(readAwareness));
-        this.setAwareness = setAwareness ?? throw new ArgumentNullException(nameof(setAwareness));
         this.addAwareness = addAwareness ?? throw new ArgumentNullException(nameof(addAwareness));
         MaxAwareness = maxAwareness;
         this.lookingIncrease = lookingIncrease;
         this.warningSeconds = warningSeconds;
         this.idleSeconds = idleSeconds;
+        this.warningCooldownSeconds = warningCooldownSeconds;
         stages = new Stage[definitions.Count];
         for (int i = 0; i < stages.Length; i++) stages[i] = definitions[i];
         var random = new Random();
@@ -78,12 +86,14 @@ public sealed class WoodenManModel
     }
 
     public static void ValidateSettings(float maxAwareness, float lookingIncrease,
-        float warningSeconds, float idleSeconds, IReadOnlyList<Stage> definitions)
+        float warningSeconds, float idleSeconds, IReadOnlyList<Stage> definitions, float warningCooldownSeconds = 1f)
     {
         RequirePositive(maxAwareness, "警覺上限");
         RequirePositive(lookingIncrease, "注視時警覺增加量");
         RequirePositive(warningSeconds, "預告時間");
         RequirePositive(idleSeconds, "停手解除時間");
+        if (!IsFinite(warningCooldownSeconds) || warningCooldownSeconds < 0f)
+            throw new ArgumentException("預告冷卻時間必須是有限的非負數；0 表示不保留結束後的冷卻。");
         if (definitions == null || definitions.Count == 0)
             throw new ArgumentException("至少需要一個警覺階段。");
         float previous = -1f;
@@ -105,48 +115,79 @@ public sealed class WoodenManModel
         }
     }
 
-    /// <summary>重新開始判定；指定值必須在 0（含）至上限（不含）之間。</summary>
-    public void StartOrResume(float awareness)
+    /// <summary>開始判定，或接續暫停前的狀態與倒數；不修改角色 Awake。</summary>
+    public void Start(double now)
     {
-        // 允許滿值事件恢復遊玩，但避免啟動事件再次啟動造成遞迴。
-        if (starting) return;
-        if (!IsFinite(awareness) || awareness < 0f || awareness >= MaxAwareness)
-            throw new ArgumentOutOfRangeException(nameof(awareness), "啟動警覺值必須為有限數值，且介於 0（含）與警覺上限（不含）之間。");
+        // 重複開始不重置遊玩；滿值後需由場景降低 Awake，才可再次開始。
+        if (starting || IsRunning || !IsFinite(now)) return;
+        if (State == PlayState.Full && Awareness >= MaxAwareness) return;
         starting = true;
         bool wasProcessing = processing;
         processing = true;
         try
         {
+            if (IsPaused)
+            {
+                IsPaused = false;
+                expiresAt = State == PlayState.Warning || State == PlayState.Looking
+                    ? now + pausedRemaining : 0d;
+                pausedRemaining = 0d;
+                warningCooldownExpiresAt = now + pausedWarningCooldownRemaining;
+                pausedWarningCooldownRemaining = 0d;
+                bool valueChanged = Awareness != observedAwareness;
+                BumpRevision();
+                ObserveAwareness();
+                // 接續時不重播已派送的安全、預告或注視事件。
+                Publish(valueChanged);
+                return;
+            }
+
             State = PlayState.Safe;
             expiresAt = 0d;
+            pausedRemaining = 0d;
+            warningCooldownExpiresAt = now;
+            pausedWarningCooldownRemaining = 0d;
             pendingLookingChance = 0f;
             notifiedStage = -1;
             notifiedState = PlayState.Inactive;
             BumpRevision();
-            int revision = Revision;
-            WriteValue(setAwareness, awareness);
-            // Awake 的其他監聽者可能在寫入期間停用或換角。
-            if (Revision != revision) return;
             ObserveAwareness();
             Publish(true);
         }
         finally { processing = wasProcessing; starting = false; }
     }
 
-    /// <summary>停用場景元件時停止本局，不補發安全演出；再次啟用需明確恢復。</summary>
+    /// <summary>凍結操作判定與倒數，保留目前狀態；不修改角色 Awake。</summary>
+    public void Pause(double now)
+    {
+        if (!IsRunning || !IsFinite(now)) return;
+        pausedRemaining = State == PlayState.Warning || State == PlayState.Looking
+            ? Math.Max(0d, expiresAt - now) : 0d;
+        pausedWarningCooldownRemaining = Math.Max(0d, warningCooldownExpiresAt - now);
+        IsPaused = true;
+        BumpRevision();
+    }
+
+    /// <summary>結束本輪判定，不補發安全演出，也不修改角色 Awake。</summary>
     public void Stop()
     {
         State = PlayState.Inactive;
+        IsPaused = false;
         expiresAt = 0d;
+        pausedRemaining = 0d;
+        warningCooldownExpiresAt = 0d;
+        pausedWarningCooldownRemaining = 0d;
         pendingLookingChance = 0f;
+        StageIndex = -1;
+        notifiedStage = -1;
         notifiedState = PlayState.Inactive;
         BumpRevision();
     }
 
-    /// <summary>外部修改 Awake 時同步階段與滿值；降低數值不解除滿值停止。</summary>
+    /// <summary>外部修改 Awake 時同步階段與滿值；暫停中延至開始時判定，降低數值不解除滿值停止。</summary>
     public void SynchronizeAwareness()
     {
-        if (writingValue || State == PlayState.Inactive || Awareness == observedAwareness) return;
+        if (writingValue || IsPaused || State == PlayState.Inactive || Awareness == observedAwareness) return;
         bool wasProcessing = processing;
         processing = true;
         try
@@ -197,8 +238,10 @@ public sealed class WoodenManModel
             {
                 if (Roll(stage.NormalIncreaseChance)) Increase(stage.NormalIncrease);
                 if (Revision != revision) return;
-                // 本輪沿用操作前的階段；預告期間不重抽、不延長預告。
-                if (State != PlayState.Full && beforeState == PlayState.Safe && Roll(stage.WarningChance))
+                // 預告中不重抽、不延長；冷卻中仍可增加 Awake，但不抽選新預告。
+                // 本輪沿用操作前的階段。
+                if (State != PlayState.Full && beforeState == PlayState.Safe
+                    && now >= warningCooldownExpiresAt && Roll(stage.WarningChance))
                 {
                     State = PlayState.Warning;
                     pendingLookingChance = stage.LookingChance;
@@ -216,12 +259,14 @@ public sealed class WoodenManModel
     public double GetIdleRemaining(double now) => Remaining(PlayState.Looking, now);
 
     private double Remaining(PlayState state, double now)
-        => State == state && IsFinite(now) ? Math.Max(0d, expiresAt - now) : 0d;
+        => State == state && IsFinite(now)
+            ? (IsPaused ? pausedRemaining : Math.Max(0d, expiresAt - now)) : 0d;
 
     private bool Advance(double now)
     {
         if ((State != PlayState.Warning && State != PlayState.Looking) || now < expiresAt) return true;
-        if (State == PlayState.Warning && Roll(pendingLookingChance))
+        // 在預告結束當下套用開關；即使抽中回頭，關閉時仍回到安全並進入冷卻。
+        if (State == PlayState.Warning && Roll(pendingLookingChance) && CanTriggerLooking)
         {
             State = PlayState.Looking;
             // 從實際派送回頭事件的時間起算，確保演出有完整的檢查時間。
@@ -233,6 +278,8 @@ public sealed class WoodenManModel
             expiresAt = 0d;
         }
         pendingLookingChance = 0f;
+        // 從實際結束預告／注視的時間起算，先設定再通知演出，避免回呼繞過冷卻。
+        warningCooldownExpiresAt = now + warningCooldownSeconds;
         BumpRevision();
         int revision = Revision;
         Publish(false);
@@ -261,6 +308,8 @@ public sealed class WoodenManModel
         if (!IsRunning || Awareness < MaxAwareness) return;
         State = PlayState.Full;
         expiresAt = 0d;
+        warningCooldownExpiresAt = 0d;
+        pausedWarningCooldownRemaining = 0d;
         pendingLookingChance = 0f;
     }
 
