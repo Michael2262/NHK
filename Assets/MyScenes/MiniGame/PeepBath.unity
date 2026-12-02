@@ -12667,25 +12667,25 @@ MonoBehaviour:
     threshold: 0
     normalIncreaseChance: 0.2
     normalIncrease: 1
-    warningChance: 0.1
+    warningChance: 0.3
     lookingChance: 0.2
     onEntered:
       m_PersistentCalls:
         m_Calls: []
   - stageName: "\u8D77\u7591"
-    threshold: 30
+    threshold: 20
     normalIncreaseChance: 0.4
     normalIncrease: 2
-    warningChance: 0.2
-    lookingChance: 0.3
+    warningChance: 0.4
+    lookingChance: 0.35
     onEntered:
       m_PersistentCalls:
         m_Calls: []
   - stageName: "\u9AD8\u5EA6\u8B66\u89BA"
-    threshold: 58
+    threshold: 50
     normalIncreaseChance: 0.6
     normalIncrease: 2
-    warningChance: 0.3
+    warningChance: 0.4
     lookingChance: 0.45
     onEntered:
       m_PersistentCalls:
@@ -20752,8 +20752,8 @@ MonoBehaviour:
       colorIndex: 0
       position:
         serializedVersion: 2
-        x: 93
-        y: 671
+        x: 110
+        y: 753
         width: 117.14
         height: 16
       isBreakpoint: 0
@@ -20853,13 +20853,13 @@ MonoBehaviour:
         colorIndex: 0
       actionData:
         actionNames:
-        - MyGame.Actions.QueueSkipToNextDay
+        - MyGame.Actions.QueueTimeChange
         customNames:
         - 
         actionEnabled: 01
         actionIsOpen: 01
         actionStartIndex: 00000000
-        actionHashCodes: 00000000
+        actionHashCodes: 98ba9d03
         unityObjectParams: []
         fsmGameObjectParams: []
         fsmOwnerDefaultParams: []
@@ -20875,7 +20875,13 @@ MonoBehaviour:
         fsmArrayParams: []
         fsmEnumParams: []
         fsmFloatParams: []
-        fsmIntParams: []
+        fsmIntParams:
+        - useVariable: 0
+          name: 
+          tooltip: 
+          showInInspector: 0
+          networkSync: 0
+          value: 0
         fsmBoolParams: []
         fsmVector2Params: []
         fsmVector3Params: []
@@ -20883,22 +20889,24 @@ MonoBehaviour:
         fsmRectParams: []
         fsmQuaternionParams: []
         stringParams: []
-        byteData: 
+        byteData: 04000000
         arrayParamSizes: 
         arrayParamTypes: []
         customTypeSizes: 
         customTypeNames: []
-        paramDataType: 
-        paramName: []
-        paramDataPos: 
-        paramByteDataSize: 
+        paramDataType: 0700000010000000
+        paramName:
+        - advanceType
+        - slots
+        paramDataPos: 0000000000000000
+        paramByteDataSize: 0400000000000000
     - name: "Queue\uFF1AFlagFirstPass=true"
       description: 
       colorIndex: 0
       position:
         serializedVersion: 2
-        x: 172
-        y: 456
+        x: 171
+        y: 542
         width: 191.21
         height: 32
       isBreakpoint: 0
@@ -21068,7 +21076,7 @@ MonoBehaviour:
         serializedVersion: 2
         x: 211
         y: 386
-        width: 132.73001
+        width: 132.38
         height: 32
       isBreakpoint: 0
       isSequence: 0
@@ -21237,8 +21245,8 @@ MonoBehaviour:
       colorIndex: 0
       position:
         serializedVersion: 2
-        x: 198
-        y: 569
+        x: 191
+        y: 662
         width: 150.05
         height: 48
       isBreakpoint: 0
@@ -21323,8 +21331,8 @@ MonoBehaviour:
       colorIndex: 0
       position:
         serializedVersion: 2
-        x: 329
-        y: 673
+        x: 326
+        y: 762
         width: 118.83
         height: 16
       isBreakpoint: 0
@@ -21405,8 +21413,8 @@ MonoBehaviour:
       colorIndex: 0
       position:
         serializedVersion: 2
-        x: 169
-        y: 509.5
+        x: 168
+        y: 595.5
         width: 199.77
         height: 32
       isBreakpoint: 0
@@ -21551,6 +21559,77 @@ MonoBehaviour:
         - visible
         paramDataPos: 00000000
         paramByteDataSize: 00000000
+    - name: "Queue\uFF1APlayStory"
+      description: 
+      colorIndex: 0
+      position:
+        serializedVersion: 2
+        x: 593
+        y: 465
+        width: 136.87
+        height: 32
+      isBreakpoint: 0
+      isSequence: 0
+      hideUnused: 0
+      transitions:
+      - fsmEvent:
+          name: FINISHED
+          isSystemEvent: 1
+          isGlobal: 0
+        toState: "Queue\uFF1AFlagFirstPass=true"
+        linkStyle: 0
+        linkConstraint: 0
+        linkTarget: 0
+        colorIndex: 0
+      actionData:
+        actionNames:
+        - MyGame.Actions.QueuePlayStory
+        customNames:
+        - 
+        actionEnabled: 01
+        actionIsOpen: 01
+        actionStartIndex: 00000000
+        actionHashCodes: a4345405
+        unityObjectParams: []
+        fsmGameObjectParams: []
+        fsmOwnerDefaultParams: []
+        animationCurveParams: []
+        functionCallParams: []
+        fsmTemplateControlParams: []
+        fsmEventTargetParams: []
+        fsmPropertyParams: []
+        layoutOptionParams: []
+        fsmStringParams:
+        - useVariable: 0
+          name: 
+          tooltip: 
+          showInInspector: 0
+          networkSync: 0
+          value: Bath/AfterPeep
+        fsmObjectParams: []
+        fsmVarParams: []
+        fsmArrayParams: []
+        fsmEnumParams: []
+        fsmFloatParams: []
+        fsmIntParams: []
+        fsmBoolParams: []
+        fsmVector2Params: []
+        fsmVector3Params: []
+        fsmColorParams: []
+        fsmRectParams: []
+        fsmQuaternionParams: []
+        stringParams: []
+        byteData: 02000000
+        arrayParamSizes: 
+        arrayParamTypes: []
+        customTypeSizes: 
+        customTypeNames: []
+        paramDataType: 1200000007000000
+        paramName:
+        - title
+        - mode
+        paramDataPos: 0000000000000000
+        paramByteDataSize: 0000000004000000
     events:
     - name: EVENT_MANUAL_RETREAT
       isSystemEvent: 0
