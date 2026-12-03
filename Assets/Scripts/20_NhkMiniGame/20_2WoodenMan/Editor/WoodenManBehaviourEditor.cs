@@ -28,6 +28,7 @@ public sealed class WoodenManBehaviourEditor : Editor
             Draw("lookingIncrease", "注視時 Awake 增加量");
             Draw("warningSeconds", "預告時間（秒）");
             Draw("idleSeconds", "停手解除時間（秒）");
+            Draw("lookingGraceSeconds", "注視時寬限時間（秒）");
             Draw("warningCooldownSeconds", "預告冷卻時間（秒）");
 
             Heading("② 警覺階段清單");
@@ -61,7 +62,7 @@ public sealed class WoodenManBehaviourEditor : Editor
         Heading("⑤ 執行狀態資訊（唯讀）");
         using (new EditorGUI.DisabledScope(true))
         {
-            EditorGUILayout.Toggle("是否接受判定", behaviour.IsRunning);
+            EditorGUILayout.Toggle("是否接受判定", behaviour.IsAcceptingAction);
             EditorGUILayout.Toggle("是否暫停", behaviour.IsPaused);
             EditorGUILayout.Toggle(new GUIContent("是否能觸發注視",
                 "目前的注視觸發權限，與是否接受判定不同。關閉時預告仍會發生，但結束後不會進入注視；已開始的注視不受影響。"),
@@ -72,6 +73,7 @@ public sealed class WoodenManBehaviourEditor : Editor
                 ? "尚未啟動" : $"{behaviour.CurrentStageIndex + 1}：{behaviour.CurrentStageName}");
             EditorGUILayout.DoubleField("預告剩餘時間", behaviour.WarningRemaining);
             EditorGUILayout.DoubleField("停手解除剩餘時間", behaviour.IdleRemaining);
+            EditorGUILayout.DoubleField("注視寬限剩餘時間", behaviour.LookingGraceRemaining);
         }
     }
 

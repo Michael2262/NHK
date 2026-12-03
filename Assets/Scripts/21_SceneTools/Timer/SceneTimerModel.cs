@@ -184,6 +184,13 @@ public sealed class SceneTimerModel
         if (timers.TryGetValue(id, out timer)) timer.Paused = true;
     }
 
+    /// <summary>只解除暫停，保留目前工作與佇列，由後續 Tick 接續推進。</summary>
+    public void ResumeTimer(TimerId id = TimerId.Main)
+    {
+        Timer timer;
+        if (timers.TryGetValue(id, out timer)) timer.Paused = false;
+    }
+
     public void CancelTimer(TimerId id = TimerId.Main)
     {
         Timer timer;

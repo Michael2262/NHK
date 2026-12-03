@@ -35,6 +35,9 @@ public sealed class WoodenManModel
     private readonly float lookingIncrease;
     private readonly double warningSeconds;
     private readonly double idleSeconds;
+    private readonly double lookingGraceSeconds;
+    private double lookingGraceExpiresAt;
+    private double pausedLookingGraceRemaining;
     // 啟動時擷取設定；預告結束與注視解除共用此冷卻長度。
     private readonly double warningCooldownSeconds;
     private double expiresAt;
@@ -69,15 +72,18 @@ public sealed class WoodenManModel
 
     public WoodenManModel(float maxAwareness, float lookingIncrease, float warningSeconds,
         float idleSeconds, IReadOnlyList<Stage> definitions, Func<float> readAwareness,
-        Action<float> addAwareness, Func<double> nextRandom = null, float warningCooldownSeconds = 1f)
+        Action<float> addAwareness, Func<double> nextRandom = null, float warningCooldownSeconds = 1f,
+        float lookingGraceSeconds = 0.5f)
     {
-        ValidateSettings(maxAwareness, lookingIncrease, warningSeconds, idleSeconds, definitions, warningCooldownSeconds);
+        ValidateSettings(maxAwareness, lookingIncrease, warningSeconds, idleSeconds, definitions,
+            warningCooldownSeconds, lookingGraceSeconds);
         this.readAwareness = readAwareness ?? throw new ArgumentNullException(nameof(readAwareness));
         this.addAwareness = addAwareness ?? throw new ArgumentNullException(nameof(addAwareness));
         MaxAwareness = maxAwareness;
         this.lookingIncrease = lookingIncrease;
         this.warningSeconds = warningSeconds;
         this.idleSeconds = idleSeconds;
+        this.lookingGraceSeconds = lookingGraceSeconds;
         this.warningCooldownSeconds = warningCooldownSeconds;
         stages = new Stage[definitions.Count];
         for (int i = 0; i < stages.Length; i++) stages[i] = definitions[i];
@@ -86,12 +92,15 @@ public sealed class WoodenManModel
     }
 
     public static void ValidateSettings(float maxAwareness, float lookingIncrease,
-        float warningSeconds, float idleSeconds, IReadOnlyList<Stage> definitions, float warningCooldownSeconds = 1f)
+        float warningSeconds, float idleSeconds, IReadOnlyList<Stage> definitions, float warningCooldownSeconds = 1f,
+        float lookingGraceSeconds = 0.5f)
     {
         RequirePositive(maxAwareness, "警覺上限");
         RequirePositive(lookingIncrease, "注視時警覺增加量");
         RequirePositive(warningSeconds, "預告時間");
         RequirePositive(idleSeconds, "停手解除時間");
+        if (!IsFinite(lookingGraceSeconds) || lookingGraceSeconds < 0f)
+            throw new ArgumentException("注視時寬限時間必須是有限的非負數；0 表示立即接受判定。");
         if (!IsFinite(warningCooldownSeconds) || warningCooldownSeconds < 0f)
             throw new ArgumentException("預告冷卻時間必須是有限的非負數；0 表示不保留結束後的冷卻。");
         if (definitions == null || definitions.Count == 0)
@@ -132,6 +141,8 @@ public sealed class WoodenManModel
                 expiresAt = State == PlayState.Warning || State == PlayState.Looking
                     ? now + pausedRemaining : 0d;
                 pausedRemaining = 0d;
+                lookingGraceExpiresAt = State == PlayState.Looking ? now + pausedLookingGraceRemaining : 0d;
+                pausedLookingGraceRemaining = 0d;
                 warningCooldownExpiresAt = now + pausedWarningCooldownRemaining;
                 pausedWarningCooldownRemaining = 0d;
                 bool valueChanged = Awareness != observedAwareness;
@@ -143,6 +154,7 @@ public sealed class WoodenManModel
             }
 
             State = PlayState.Safe;
+            ClearLookingGrace();
             expiresAt = 0d;
             pausedRemaining = 0d;
             warningCooldownExpiresAt = now;
@@ -164,6 +176,7 @@ public sealed class WoodenManModel
         pausedRemaining = State == PlayState.Warning || State == PlayState.Looking
             ? Math.Max(0d, expiresAt - now) : 0d;
         pausedWarningCooldownRemaining = Math.Max(0d, warningCooldownExpiresAt - now);
+        pausedLookingGraceRemaining = GetLookingGraceRemaining(now);
         IsPaused = true;
         BumpRevision();
     }
@@ -172,6 +185,7 @@ public sealed class WoodenManModel
     public void Stop()
     {
         State = PlayState.Inactive;
+        ClearLookingGrace();
         IsPaused = false;
         expiresAt = 0d;
         pausedRemaining = 0d;
@@ -222,7 +236,7 @@ public sealed class WoodenManModel
         try
         {
             // 邊界先結束已到期的狀態，避免 Update 順序改變操作的判定結果。
-            if (!Advance(now) || !IsRunning) return;
+            if (!Advance(now) || !CanAcceptAction(now)) return;
             Stage stage = stages[StageIndex];
             PlayState beforeState = State;
             float beforeAwareness = Awareness;
@@ -258,6 +272,20 @@ public sealed class WoodenManModel
     public double GetWarningRemaining(double now) => Remaining(PlayState.Warning, now);
     public double GetIdleRemaining(double now) => Remaining(PlayState.Looking, now);
 
+    /// <summary>寬限期間直接忽略操作，不補算 Awake，也不延長停手倒數。</summary>
+    public bool CanAcceptAction(double now)
+        => IsRunning && IsFinite(now) && GetLookingGraceRemaining(now) <= 0d;
+
+    public double GetLookingGraceRemaining(double now)
+        => State == PlayState.Looking && IsFinite(now)
+            ? (IsPaused ? pausedLookingGraceRemaining : Math.Max(0d, lookingGraceExpiresAt - now)) : 0d;
+
+    private void ClearLookingGrace()
+    {
+        lookingGraceExpiresAt = 0d;
+        pausedLookingGraceRemaining = 0d;
+    }
+
     private double Remaining(PlayState state, double now)
         => State == state && IsFinite(now)
             ? (IsPaused ? pausedRemaining : Math.Max(0d, expiresAt - now)) : 0d;
@@ -271,10 +299,13 @@ public sealed class WoodenManModel
             State = PlayState.Looking;
             // 從實際派送回頭事件的時間起算，確保演出有完整的檢查時間。
             expiresAt = now + idleSeconds;
+            // 先建立寬限再派送注視事件；停手倒數仍從注視開始，不因寬限延後。
+            lookingGraceExpiresAt = now + lookingGraceSeconds;
         }
         else
         {
             State = PlayState.Safe;
+            ClearLookingGrace();
             expiresAt = 0d;
         }
         pendingLookingChance = 0f;
@@ -307,6 +338,7 @@ public sealed class WoodenManModel
         StageIndex = ResolveStage();
         if (!IsRunning || Awareness < MaxAwareness) return;
         State = PlayState.Full;
+        ClearLookingGrace();
         expiresAt = 0d;
         warningCooldownExpiresAt = 0d;
         pausedWarningCooldownRemaining = 0d;

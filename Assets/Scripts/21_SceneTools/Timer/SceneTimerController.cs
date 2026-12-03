@@ -100,6 +100,20 @@ public sealed class SceneTimerController : MonoBehaviour
         if (isActiveAndEnabled && ValidateTimer(id) && EnsureInitialized()) model.PauseTimer(id);
     }
 
+    /// <summary>恢復 Main 計時器，接續剩餘倒數與佇列，不啟動新行為。</summary>
+    public void ResumeTimer() { ResumeTimer(TimerId.Main); }
+    public void ResumeTimer(int timerNumber) { ResumeTimer((TimerId)timerNumber); }
+    public void ResumeTimer(string timerName)
+    {
+        TimerId id;
+        if (TryParseTimer(timerName, out id)) ResumeTimer(id);
+    }
+    /// <summary>解除指定計時器的暫停；保留剩餘時間與佇列，不影響 Parallel 行為。</summary>
+    public void ResumeTimer(TimerId id)
+    {
+        if (isActiveAndEnabled && ValidateTimer(id) && EnsureInitialized()) model.ResumeTimer(id);
+    }
+
     public void CancelTimer() { CancelTimer(TimerId.Main); }
     public void CancelTimer(int timerNumber) { CancelTimer((TimerId)timerNumber); }
     public void CancelTimer(string timerName)

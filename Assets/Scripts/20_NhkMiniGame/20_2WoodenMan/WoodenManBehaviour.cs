@@ -56,6 +56,9 @@ public sealed class WoodenManBehaviour : MonoBehaviour
     [SerializeField, Min(0.01f)] private float lookingIncrease = 10f;
     [SerializeField, Min(0.01f)] private float warningSeconds = 0.8f;
     [SerializeField, Min(0.01f)] private float idleSeconds = 4f;
+    [Tooltip("進入注視時立即觸發演出，但在此秒數內忽略操作通知：不增加 Awake、不補算操作，也不延長停手倒數。\n" +
+        "停手解除倒數仍從注視開始計算。寬限跟隨 Time.timeScale，Pause 時保留剩餘時間；0 表示立即接受判定。")]
+    [SerializeField, Min(0f)] private float lookingGraceSeconds = 0.5f;
     [Tooltip("預告結束時（不論是否進入注視）開始冷卻；注視解除時重新起算。\n" +
         "冷卻期間不觸發新預告，但操作仍照常判定 Awake 增加與滿值。\n" +
         "倒數跟隨 Time.timeScale，Pause 時保留剩餘時間。0 表示取消結束後的冷卻，預告期間仍不重複觸發。")]
@@ -93,6 +96,8 @@ public sealed class WoodenManBehaviour : MonoBehaviour
     public string HeroineID => ID;
     public float MaxAwareness => HeroineStatusModel.AwakeMax;
     public bool IsRunning => model != null && model.IsRunning;
+    public bool IsAcceptingAction => isActiveAndEnabled && !starting && Time.timeScale > 0f
+        && model != null && model.CanAcceptAction(Time.timeAsDouble);
     public bool IsPaused => model != null && model.IsPaused;
     public bool CanTriggerLooking => canTriggerLooking;
     public WoodenManModel.PlayState CurrentState => model?.State ?? WoodenManModel.PlayState.Inactive;
@@ -101,6 +106,7 @@ public sealed class WoodenManBehaviour : MonoBehaviour
     public string CurrentStageName => model?.StageName ?? string.Empty;
     public double WarningRemaining => model?.GetWarningRemaining(Time.timeAsDouble) ?? 0d;
     public double IdleRemaining => model?.GetIdleRemaining(Time.timeAsDouble) ?? 0d;
+    public double LookingGraceRemaining => model?.GetLookingGraceRemaining(Time.timeAsDouble) ?? 0d;
 
     /// <summary>在已載入場景尋找唯一啟用中的元件；每次查找目前 ID，避免換角或轉場後使用舊參照。</summary>
     public static bool TryFindByID(string id, out WoodenManBehaviour target, out string error)
@@ -171,7 +177,8 @@ public sealed class WoodenManBehaviour : MonoBehaviour
             WoodenManModel.Stage[] definitions = BuildDefinitions();
             HeroineStatusModel source = heroine;
             var next = new WoodenManModel(MaxAwareness, lookingIncrease, warningSeconds, idleSeconds, definitions,
-                () => source.Awake, source.AddAwake, warningCooldownSeconds: warningCooldownSeconds);
+                () => source.Awake, source.AddAwake, warningCooldownSeconds: warningCooldownSeconds,
+                lookingGraceSeconds: lookingGraceSeconds);
             next.CanTriggerLooking = canTriggerLooking;
 
             StageSettings[] selected = GetStageSettings();
@@ -239,7 +246,7 @@ public sealed class WoodenManBehaviour : MonoBehaviour
             if (string.IsNullOrWhiteSpace(heroineID) || heroineID != heroineID.Trim())
                 return "角色／Behaviour ID 不可空白或含前後空格。";
             WoodenManModel.ValidateSettings(MaxAwareness, lookingIncrease, warningSeconds, idleSeconds,
-                BuildDefinitions(), warningCooldownSeconds);
+                BuildDefinitions(), warningCooldownSeconds, lookingGraceSeconds);
             return null;
         }
         catch (ArgumentException exception) { return exception.Message; }

@@ -41,11 +41,11 @@ namespace WoodenManModelVerification
 
         private static Model Create(float maximum, float looking, float warningSeconds, float idleSeconds,
             IReadOnlyList<Model.Stage> stages, Func<double> random = null, AwakeSource source = null,
-            float cooldown = 1f)
+            float cooldown = 1f, float grace = 0.5f)
         {
             source = source ?? new AwakeSource { Maximum = maximum };
             var model = new Model(maximum, looking, warningSeconds, idleSeconds, stages,
-                () => source.Value, source.Add, random, cooldown);
+                () => source.Value, source.Add, random, cooldown, grace);
             Sources.Add(model, source);
             source.Changed += model.SynchronizeAwareness;
             return model;
@@ -623,7 +623,7 @@ namespace WoodenManModelVerification
                 foreach (float idle in new[] { 0.25f, 4f })
                 {
                     var m = Create(140f, 10f, 1f, idle,
-                        new[] { new Model.Stage("測試", 0f, 1f, 1f, 1f, 1f) });
+                        new[] { new Model.Stage("測試", 0f, 1f, 1f, 1f, 1f) }, grace: 0f);
                     int warnings = 0;
                     m.OnStateEntered += state => { if (state == Model.PlayState.Warning) warnings++; };
                     m.Start(0d);
@@ -816,6 +816,134 @@ namespace WoodenManModelVerification
                 m.Tick(103d);
                 Check(!m.CanTriggerLooking && m.IsRunning && m.State == Model.PlayState.Safe,
                     "開始新一輪不應擅自開啟注視權限。");
+            });
+            test("預設寬限半秒，立即演出但忽略操作，不延長停手倒數", () =>
+            {
+                var m = Make();
+                int looking = 0;
+                m.OnStateEntered += state =>
+                {
+                    if (state != Model.PlayState.Looking) return;
+                    looking++;
+                    Check(!m.CanAcceptAction(1d) && m.GetLookingGraceRemaining(1d) == 0.5d,
+                        "演出回呼前應已建立寬限。");
+                };
+                m.Start(0d);
+                m.NotifyAction(0d);
+                m.NotifyAction(1d); // 操作先推進至 Looking，同一次操作也必須受寬限保護。
+                m.NotifyAction(1.25d);
+                m.NotifyAction(1.499d);
+                Check(looking == 1 && m.State == Model.PlayState.Looking && m.IsRunning,
+                    "寬限不應延遲注視演出或停止狀態推進。");
+                Check(Sources[m].Writes == 0 && m.GetIdleRemaining(1.25d) == 3.75d,
+                    "寬限內不應寫入 Awake 或延長停手倒數。");
+                Check(m.CanAcceptAction(1.5d), "寬限邊界應恢復判定。");
+                m.NotifyAction(1.5d);
+                m.NotifyAction(1.75d);
+                Check(m.Awareness == 20f && Sources[m].Writes == 2 && m.GetIdleRemaining(1.75d) == 4d,
+                    "不應補算忽略的操作，後續操作也不應重新啟動寬限。");
+            });
+
+            test("寬限可設零或自訂秒數，並拒絕無效值", () =>
+            {
+                var stages = new[] { new Model.Stage("測試", 0f, 0f, 1f, 1f, 1f) };
+                foreach (float grace in new[] { 0f, 2f })
+                {
+                    var m = Create(100f, 10f, 1f, 4f, stages, grace: grace);
+                    m.Start(0d);
+                    m.NotifyAction(0d);
+                    m.Tick(1d);
+                    if (grace > 0f)
+                    {
+                        m.NotifyAction(1d + grace - 0.001d);
+                        Check(m.Awareness == 0f, "自訂寬限提早接受操作。");
+                    }
+                    m.NotifyAction(1d + grace);
+                    Check(m.Awareness == 10f, "零秒或自訂寬限結束時未接受操作。");
+                }
+                foreach (float invalid in new[] { -1f, float.NaN, float.PositiveInfinity })
+                    ExpectInvalid(() => Model.ValidateSettings(100f, 10f, 1f, 4f, stages,
+                        lookingGraceSeconds: invalid));
+            });
+
+            test("暫停保留寬限，接續不重播注視也不重設寬限", () =>
+            {
+                var m = Make();
+                int looking = 0;
+                m.OnStateEntered += state => { if (state == Model.PlayState.Looking) looking++; };
+                m.Start(0d);
+                m.NotifyAction(0d);
+                m.Tick(1d);
+                m.Pause(1.25d);
+                m.Tick(99d);
+                Check(!m.CanAcceptAction(99d) && m.GetLookingGraceRemaining(99d) == 0.25d,
+                    "暫停未保留寬限剩餘時間。");
+                m.Start(100d);
+                m.Start(100.125d);
+                m.NotifyAction(100.249d);
+                Check(m.Awareness == 0f && looking == 1 && m.GetIdleRemaining(100d) == 3.75d,
+                    "接續不應重播注視、重設倒數或提早接受判定。");
+                m.NotifyAction(100.25d);
+                Check(m.Awareness == 10f, "接續後應在剩餘寬限結束時恢復判定。");
+            });
+
+            test("注視事件內暫停也保留完整寬限，停止或滿值清除寬限", () =>
+            {
+                var m = Make();
+                m.OnStateEntered += state => { if (state == Model.PlayState.Looking) m.Pause(1d); };
+                m.Start(0d);
+                m.NotifyAction(0d);
+                m.Tick(1d);
+                Check(m.IsPaused && m.GetLookingGraceRemaining(50d) == 0.5d,
+                    "注視回呼暫停時遺失寬限。");
+                m.Stop();
+                Check(m.GetLookingGraceRemaining(50d) == 0d && !m.CanAcceptAction(50d),
+                    "停止後仍有寬限或接受操作。");
+                m.Start(50d);
+                Check(m.CanAcceptAction(50d), "重新開始安全狀態不應殘留寬限。");
+
+                var fullModel = Make();
+                int full = 0;
+                fullModel.OnStateEntered += state => { if (state == Model.PlayState.Full) full++; };
+                fullModel.Start(0d);
+                fullModel.NotifyAction(0d);
+                fullModel.Tick(1d);
+                Sources[fullModel].Set(100f);
+                fullModel.NotifyAction(1.25d);
+                Check(full == 1 && fullModel.State == Model.PlayState.Full
+                    && fullModel.GetLookingGraceRemaining(1.25d) == 0d && !fullModel.CanAcceptAction(2d),
+                    "寬限只忽略操作，外部 Awake 滿值仍應停止並清除寬限。");
+            });
+
+            test("停手倒數短於寬限仍能解除注視，下一次注視重新起算寬限", () =>
+            {
+                var m = Create(100f, 10f, 1f, 0.25f,
+                    new[] { new Model.Stage("測試", 0f, 0f, 1f, 1f, 1f) }, grace: 1f);
+                m.Start(0d);
+                m.NotifyAction(0d);
+                m.Tick(1d);
+                m.NotifyAction(1.125d);
+                m.Tick(1.25d);
+                Check(m.State == Model.PlayState.Safe && m.GetLookingGraceRemaining(1.25d) == 0d,
+                    "寬限不應延長注視，解除時也應清除寬限。");
+                m.NotifyAction(2.25d);
+                m.Tick(3.25d);
+                Check(m.GetLookingGraceRemaining(3.25d) == 1d && m.Awareness == 0f,
+                    "每次實際進入注視都應取得完整寬限。");
+            });
+
+            test("延遲更新仍從實際注視事件起算寬限，相同遊戲時間不推進", () =>
+            {
+                var m = Make();
+                m.Start(0d);
+                m.NotifyAction(0d);
+                m.Tick(10d);
+                m.Tick(10d);
+                m.NotifyAction(10d);
+                Check(m.GetLookingGraceRemaining(10d) == 0.5d && m.Awareness == 0f,
+                    "延遲更新或凍結遊戲時間不應吃掉寬限。");
+                m.NotifyAction(10.5d);
+                Check(m.Awareness == 10f, "實際注視半秒後應恢復判定。");
             });
             return results.ToArray();
         }
