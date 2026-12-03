@@ -96,12 +96,31 @@ public class SpinePlayByList : MonoBehaviour
     public event Action<string> OnGroupStarted;
     public event Action<string> OnGroupCompleted;
 
+    /// <summary>單次清單流程的結果；不以組名識別，避免同名重播或條件跳轉誤判完成。</summary>
+    public sealed class PlaybackHandle
+    {
+        public bool IsFinished { get; private set; }
+        public bool Completed { get; private set; }
+        internal bool RequireFinite;
+        internal SpineAnimationCompletion EntryCompletion;
+
+        internal void Finish(bool completed)
+        {
+            if (IsFinished) return;
+            IsFinished = true;
+            Completed = completed;
+            EntryCompletion?.Dispose();
+            EntryCompletion = null;
+        }
+    }
+
     // 暫停仍保有播放流程，既有呼叫端可繼續判斷軌道是否被此播放器佔用。
-    public bool IsPlaying => _playRoutine != null;
+    public bool IsPlaying => _playback != null && !_playback.IsFinished;
     public bool IsPaused { get; private set; }
     public string CurrentGroupName { get; private set; }
 
     Coroutine _playRoutine;
+    PlaybackHandle _playback;
     SpineAnimationState _state; // 快取，透過 controller 取得
     TrackEntry _pausedEntry;
     float _pausedTimeScale;
@@ -114,6 +133,18 @@ public class SpinePlayByList : MonoBehaviour
     void Awake()
     {
         EnsureController();
+    }
+
+    private void OnDisable()
+    {
+        // 停用時 Coroutine 不一定能再推進，不能讓等待者永遠等不到結果。
+        if (_playback != null) StopPlaying();
+    }
+
+    private void Update()
+    {
+        // 暫停中的清單也可能失去控制器，不能只在下一段動畫開始時才檢查。
+        if (_playback != null && (_controller == null || !_controller.isActiveAndEnabled)) StopPlaying();
     }
 
     /// <summary>
@@ -182,11 +213,7 @@ public class SpinePlayByList : MonoBehaviour
     public void StopPlaying()
     {
         ResumePlaying();
-        if (_playRoutine != null)
-        {
-            StopCoroutine(_playRoutine);
-            _playRoutine = null;
-        }
+        CancelCurrentPlayback();
 
         if (_state == null && !EnsureController()) { /* 清不了，跳過 */ }
         else if (!string.IsNullOrEmpty(CurrentGroupName))
@@ -206,21 +233,34 @@ public class SpinePlayByList : MonoBehaviour
 
     public void PlayGroup(string groupName)
     {
+        TryPlayGroup(groupName, false, out _);
+    }
+
+    /// <summary>
+    /// requireFinite 用於對話等待：拒絕可能無限循環的路徑；同組播放中則取得原流程，不重新播放。
+    /// 回傳 false 表示未接受要求；已接受的流程完成或取消可由 handle 判斷。
+    /// </summary>
+    public bool TryPlayGroup(string groupName, bool requireFinite, out PlaybackHandle handle)
+    {
+        handle = null;
+        if (!isActiveAndEnabled || !EnsureController() || !_controller.isActiveAndEnabled) return false;
+
         // 同組暫停時接續；播放中略過，不重建流程或重抽隨機順序。
         if (IsPlaying && string.Equals(CurrentGroupName, groupName, StringComparison.Ordinal))
         {
-            if (IsPaused) { ResumePlaying(); return; }
+            if (requireFinite && !ValidateFinitePlayback(FindGroup(groupName))) return false;
+            handle = _playback;
+            handle.RequireFinite |= requireFinite;
+            if (IsPaused) { ResumePlaying(); return true; }
             Debug.Log($"[{nameof(SpinePlayByList)}] 組 '{groupName}' 已在播放中，略過重複呼叫。", this);
-            return;
+            return true;
         }
-
-        if (!EnsureController()) return;
 
         var group = FindGroup(groupName);
         if (group == null)
         {
             Debug.LogWarning($"[{nameof(SpinePlayByList)}] 找不到名為 '{groupName}' 的組。", this);
-            return;
+            return false;
         }
 
         string immediateNext = CheckForImmediateTransition(group);
@@ -230,18 +270,25 @@ public class SpinePlayByList : MonoBehaviour
             if (group == null)
             {
                 Debug.LogWarning($"[{nameof(SpinePlayByList)}] 立即轉場目標 '{immediateNext}' 不存在。", this);
-                return;
+                return false;
             }
         }
+
+        if (requireFinite && !ValidateFinitePlayback(group)) return false;
 
         // 目標驗證成功才解除暫停，無效的播放要求不改變原本狀態。
         ResumePlaying();
         _returnGroupName = null;
 
-        if (_playRoutine != null) StopCoroutine(_playRoutine);
+        CancelCurrentPlayback();
 
+        handle = new PlaybackHandle { RequireFinite = requireFinite };
+        _playback = handle;
         _rootGroupNameForCompletion = groupName;
-        _playRoutine = StartCoroutine(CoPlayGroupChain(group));
+        var routine = StartCoroutine(CoPlayGroupChain(group, handle));
+        // 空清單或 OnGroupStarted 的事件可能同步結束／替換本次流程。
+        if (IsCurrentPlayback(handle)) _playRoutine = routine;
+        return true;
     }
 
     public void PlayGroupAndGoBack(string groupName)
@@ -254,7 +301,7 @@ public class SpinePlayByList : MonoBehaviour
             return;
         }
 
-        if (!EnsureController()) return;
+        if (!isActiveAndEnabled || !EnsureController()) return;
 
         var groupToPlay = FindGroup(groupName);
         if (groupToPlay == null)
@@ -291,54 +338,68 @@ public class SpinePlayByList : MonoBehaviour
         ResumePlaying();
         _returnGroupName = CurrentGroupName;
 
-        if (_playRoutine != null) StopCoroutine(_playRoutine);
+        CancelCurrentPlayback();
 
-        _playRoutine = StartCoroutine(CoPlayOnceAndReturn(groupToPlay));
+        var handle = new PlaybackHandle();
+        _playback = handle;
+        var routine = StartCoroutine(CoPlayOnceAndReturn(groupToPlay, handle));
+        if (IsCurrentPlayback(handle)) _playRoutine = routine;
     }
 
-    IEnumerator CoPlayOnceAndReturn(SpinePlayGroup groupToPlay)
+    IEnumerator CoPlayOnceAndReturn(SpinePlayGroup groupToPlay, PlaybackHandle handle)
     {
         CurrentGroupName = groupToPlay.groupName;
         OnGroupStarted?.Invoke(CurrentGroupName);
-        while (IsPaused) yield return null;
+        while (IsCurrentPlayback(handle) && IsPaused) yield return null;
+        if (!IsCurrentPlayback(handle)) yield break;
 
         int trackIndex = (int)groupToPlay.track;
         int clipCount = groupToPlay.clips?.Count ?? 0;
         int randomStart = FindRandomStart(groupToPlay.clips);
 
         // 播放整組一次（隨機後段依 randomStart 打亂；此處保證無 loop）
-        yield return CoPlayRange(groupToPlay, trackIndex, 0, clipCount, randomStart);
-        while (IsPaused) yield return null;
-        if (_state == null) { _playRoutine = null; yield break; }
+        yield return CoPlayRange(groupToPlay, trackIndex, 0, clipCount, randomStart, handle);
+        while (IsCurrentPlayback(handle) && IsPaused) yield return null;
+        if (!IsCurrentPlayback(handle)) yield break;
+        if (_state == null) { FinishPlayback(handle, false); yield break; }
 
-        CurrentGroupName = null;
-        _playRoutine = null;
+        string returnTarget = _returnGroupName;
+        _returnGroupName = null;
+        FinishPlayback(handle, true);
 
-        if (!string.IsNullOrEmpty(_returnGroupName))
+        if (!string.IsNullOrEmpty(returnTarget))
         {
-            string returnTarget = _returnGroupName;
-            _returnGroupName = null;
             PlayGroup(returnTarget);
         }
     }
 
-    IEnumerator CoPlayGroupChain(SpinePlayGroup startGroup)
+    IEnumerator CoPlayGroupChain(SpinePlayGroup startGroup, PlaybackHandle handle)
     {
         var visited = new HashSet<string>(StringComparer.Ordinal);
         SpinePlayGroup group = startGroup;
+        bool completed = true;
 
         while (group != null)
         {
+            if (!IsCurrentPlayback(handle)) yield break;
+            // 也在每次換組時檢查，涵蓋播放期間被修改的串接／條件跳轉設定。
+            if (handle.RequireFinite && !ValidateFinitePlayback(group))
+            {
+                FinishPlayback(handle, false);
+                yield break;
+            }
             if (visited.Contains(group.groupName))
             {
                 Debug.LogWarning($"[{nameof(SpinePlayByList)}] 偵測到 NextGroup 循環（'{group.groupName}' 已重複）。鏈結終止。", this);
+                completed = false;
                 break;
             }
             visited.Add(group.groupName);
 
             CurrentGroupName = group.groupName;
             OnGroupStarted?.Invoke(CurrentGroupName);
-            while (IsPaused) yield return null;
+            while (IsCurrentPlayback(handle) && IsPaused) yield return null;
+            if (!IsCurrentPlayback(handle)) yield break;
 
             int trackIndex = (int)group.track;
             int clipCount = group.clips?.Count ?? 0;
@@ -355,13 +416,16 @@ public class SpinePlayByList : MonoBehaviour
             // ---- intro 段（一次性前段）----
             if (introEnd > 0)
             {
-                yield return CoPlayRange(group, trackIndex, 0, introEnd, randomStart);
-                if (_state == null) { _playRoutine = null; yield break; }
+                yield return CoPlayRange(group, trackIndex, 0, introEnd, randomStart, handle);
+                if (!IsCurrentPlayback(handle)) yield break;
+                if (_state == null) { FinishPlayback(handle, false); yield break; }
             }
 
-            while (IsPaused) yield return null;
+            while (IsCurrentPlayback(handle) && IsPaused) yield return null;
+            if (!IsCurrentPlayback(handle)) yield break;
             // intro 播完檢查一次外部條件
             string ctarget = GetConditionTransitionTarget(group);
+            if (!IsCurrentPlayback(handle)) yield break;
             if (ctarget != null)
             {
                 group = FindGroup(ctarget);
@@ -373,11 +437,13 @@ public class SpinePlayByList : MonoBehaviour
             {
                 while (true)
                 {
-                    yield return CoPlayRange(group, trackIndex, loopStart, clipCount, randomStart);
-                    while (IsPaused) yield return null;
-                    if (_state == null) { _playRoutine = null; yield break; }
+                    yield return CoPlayRange(group, trackIndex, loopStart, clipCount, randomStart, handle);
+                    while (IsCurrentPlayback(handle) && IsPaused) yield return null;
+                    if (!IsCurrentPlayback(handle)) yield break;
+                    if (_state == null) { FinishPlayback(handle, false); yield break; }
 
                     ctarget = GetConditionTransitionTarget(group);
+                    if (!IsCurrentPlayback(handle)) yield break;
                     if (ctarget != null)
                     {
                         group = FindGroup(ctarget);
@@ -398,6 +464,7 @@ public class SpinePlayByList : MonoBehaviour
                 if (next == null)
                 {
                     Debug.LogWarning($"[{nameof(SpinePlayByList)}] NextGroup '{group.nextGroupName}' 不存在（來源 '{group.groupName}'）。鏈結終止。", this);
+                    completed = false;
                     break;
                 }
                 group = next;
@@ -408,8 +475,7 @@ public class SpinePlayByList : MonoBehaviour
         }
 
         var startName = _rootGroupNameForCompletion ?? startGroup.groupName;
-        CurrentGroupName = null;
-        _playRoutine = null;
+        FinishPlayback(handle, completed);
         OnGroupCompleted?.Invoke(startName);
     }
 
@@ -417,7 +483,8 @@ public class SpinePlayByList : MonoBehaviour
     /// 播放 clips 索引範圍 [start, end)。位於 randomStart 之後的部分會被隨機排序。
     /// 若過程中 _state 變為 null（例如被中斷）會提前結束。
     /// </summary>
-    IEnumerator CoPlayRange(SpinePlayGroup group, int trackIndex, int start, int end, int randomStart)
+    IEnumerator CoPlayRange(SpinePlayGroup group, int trackIndex, int start, int end, int randomStart,
+        PlaybackHandle handle)
     {
         var order = BuildRangeOrder(start, end, randomStart);
         for (int oi = 0; oi < order.Count; oi++)
@@ -428,19 +495,127 @@ public class SpinePlayByList : MonoBehaviour
             int times = Mathf.Max(1, clip.repeatCount);
             for (int r = 0; r < times; r++)
             {
-                while (IsPaused) yield return null;
-                if (_state == null) yield break;
+                while (IsCurrentPlayback(handle) && IsPaused) yield return null;
+                if (!IsCurrentPlayback(handle)) yield break;
+                if (_state == null || trackIndex < 0 || _controller == null || !_controller.isActiveAndEnabled ||
+                    _state.Data.SkeletonData.FindAnimation(clip.animationName) == null)
+                {
+                    Debug.LogWarning($"[{nameof(SpinePlayByList)}] 組 '{group.groupName}' 無法播放 '{clip.animationName}'，本次流程取消。", this);
+                    FinishPlayback(handle, false);
+                    yield break;
+                }
 
                 _controller.ClearTrack(group.track);
+                if (!IsCurrentPlayback(handle)) yield break;
                 TrackEntry te = _state.SetAnimation(trackIndex, clip.animationName, false);
+                if (!IsCurrentPlayback(handle)) yield break;
+                var completion = new SpineAnimationCompletion(_state, te);
+                handle.EntryCompletion = completion;
 
                 // 即使剛好在動畫完成的影格按暫停，也不能前進到下一段。
-                while (IsPaused || (te != null && !te.IsComplete))
+                while (IsCurrentPlayback(handle) && (IsPaused || !completion.IsFinished))
                 {
+                    if (_controller == null || !_controller.isActiveAndEnabled)
+                    {
+                        FinishPlayback(handle, false);
+                        yield break;
+                    }
+                    completion.Tick();
+                    if (completion.IsFinished && !completion.Completed) break;
                     yield return null;
+                }
+                if (!IsCurrentPlayback(handle)) yield break;
+                handle.EntryCompletion = null;
+                completion.Dispose();
+                if (!completion.Completed)
+                {
+                    FinishPlayback(handle, false);
+                    yield break;
                 }
             }
         }
+    }
+
+    private bool IsCurrentPlayback(PlaybackHandle handle)
+        => ReferenceEquals(_playback, handle) && !handle.IsFinished;
+
+    private void CancelCurrentPlayback()
+    {
+        _playback?.Finish(false);
+        _playback = null;
+        var routine = _playRoutine;
+        _playRoutine = null;
+        if (routine != null) StopCoroutine(routine);
+    }
+
+    private void FinishPlayback(PlaybackHandle handle, bool completed)
+    {
+        if (!IsCurrentPlayback(handle)) return;
+        handle.Finish(completed);
+        _playback = null;
+        _playRoutine = null;
+        CurrentGroupName = null;
+        _rootGroupNameForCompletion = null;
+    }
+
+    private bool ValidateFinitePlayback(SpinePlayGroup group)
+    {
+        if (ValidateFiniteGroup(group, new HashSet<string>(StringComparer.Ordinal),
+            new HashSet<string>(StringComparer.Ordinal), out string reason)) return true;
+        Debug.LogWarning($"[{nameof(SpinePlayByList)}] auto / wait 無法等待此清單：{reason}。請修正清單，或省略模式以射後不理。", this);
+        return false;
+    }
+
+    private bool ValidateFiniteGroup(SpinePlayGroup group, HashSet<string> visiting,
+        HashSet<string> checkedGroups, out string reason)
+    {
+        reason = null;
+        if (group == null || string.IsNullOrEmpty(group.groupName))
+        {
+            reason = "群組不存在或名稱為空";
+            return false;
+        }
+        if (checkedGroups.Contains(group.groupName)) return true;
+        if (!visiting.Add(group.groupName))
+        {
+            reason = $"群組 '{group.groupName}' 存在循環串接／條件跳轉";
+            return false;
+        }
+        if (string.IsNullOrEmpty(group.nextGroupName) && FindLoopStart(group.clips) >= 0)
+        {
+            reason = $"群組 '{group.groupName}' 含有無限循環後段";
+            return false;
+        }
+        if ((int)group.track < 0)
+        {
+            reason = $"群組 '{group.groupName}' 的軌道無效";
+            return false;
+        }
+        if (group.clips != null)
+        {
+            foreach (var clip in group.clips)
+            {
+                if (clip == null || string.IsNullOrEmpty(clip.animationName)) continue;
+                if (_state.Data.SkeletonData.FindAnimation(clip.animationName) != null) continue;
+                reason = $"群組 '{group.groupName}' 的動畫 '{clip.animationName}' 不存在";
+                return false;
+            }
+        }
+        // 條件可能在演出中途改變，因此檢查所有可能到達的分支。
+        foreach (string target in new[] { group.nextGroupName, group.checkGroupName })
+        {
+            if (string.IsNullOrEmpty(target)) continue;
+            var next = FindGroup(target);
+            if (next == null)
+            {
+                reason = $"群組 '{group.groupName}' 的目標 '{target}' 不存在";
+                return false;
+            }
+            if (!ValidateFiniteGroup(next, visiting, checkedGroups, out reason)) return false;
+        }
+        visiting.Remove(group.groupName);
+        checkedGroups.Add(group.groupName);
+        return true;
     }
 
     /// <summary>
