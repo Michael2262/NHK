@@ -55,6 +55,11 @@ public class ShootButtonGroupBridge : MonoBehaviour
         if (target != null) target.Refresh();
     }
 
+    public void ShowCountdown() => ResolveTarget()?.ShowCountdown();
+    public void HideCountdown() => ResolveTarget()?.HideCountdown();
+    public void StartFlashing() => ResolveTarget()?.StartFlashing();
+    public void StopFlashing() => ResolveTarget()?.StopFlashing();
+
     private ShootButtonGroup ResolveTarget()
     {
         var target = ShootButtonGroup.Instance;

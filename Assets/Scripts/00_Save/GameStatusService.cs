@@ -103,6 +103,7 @@ public class GameStatusService : MonoBehaviour
     // ==========================================================
     public TimeSystemManager TimeManager { get; private set; }
     public TimePlaybackModel TimePlayback { get; private set; }
+    public ChoiceCountdownModel ChoiceCountdown { get; private set; }
     public BulletTimeModel BulletTime { get; private set; }
     public BulletTimeBridge BulletTimeControls { get; internal set; }
     public SkillSystemManager SkillManager { get; private set; }
@@ -150,6 +151,7 @@ public class GameStatusService : MonoBehaviour
         // --- 1. 實例化 Model (數據層) ---
         // ProtagonistStatusModel: 無參數建構函式
         Protagonist = new ProtagonistStatusModel();
+        ChoiceCountdown = new ChoiceCountdownModel();
 
         Inventory = new ProtagonistInventoryModel();
         ProgressFlags = new ProgressFlagModel();
@@ -337,6 +339,7 @@ public class GameStatusService : MonoBehaviour
 
         // 3. 訂閱 SceneController 的場景切換完成事件
         SceneController.OnSceneChanged += HandleSceneChanged;
+        SceneController.OnBeforeSceneChange += HandleChoiceCountdownSceneLeaving;
     }
 
     // ==========================================================
@@ -348,6 +351,7 @@ public class GameStatusService : MonoBehaviour
     /// </summary>
     public void StartNewGame()
     {
+        ChoiceCountdown.Reset();
         HeroineFlagSchedule?.BeginRestore();
         // ★★★ 重置 Dialogue System 的變數和狀態 ★★★
         SaveSystem.ResetGameState(); // 清除所有槽位的記憶
@@ -476,6 +480,8 @@ public class GameStatusService : MonoBehaviour
     /// 公共接口：用於觸發 OnGameStatusLoaded 事件 (由 Service 內部呼叫)。
     public void NotifyGameStatusLoaded()
     {
+        // 先清除暫時選擇，再讓 UI 依完整存檔狀態刷新。
+        ChoiceCountdown.Reset();
         // 載入完成的訂閱者應先看到 Flag 對應的正式行程，而非存檔中的臨時演出位置。
         HeroineFlagSchedule?.CompleteRestore(notify: false);
         OnGameStatusLoaded?.Invoke();
@@ -558,6 +564,7 @@ public class GameStatusService : MonoBehaviour
     /// </summary>
     private void HandleSceneChanged()
     {
+        ChoiceCountdown.Reset();
         Debug.Log("GameStatusService: Handling Scene Changed. Clearing temporary flags...");
 
         // 正規轉場完成載入後、ReadyHandlers 執行前清除共用倒數。
@@ -573,10 +580,17 @@ public class GameStatusService : MonoBehaviour
 
     private void Update()
     {
+        ChoiceCountdown?.Tick(UnityEngine.Time.unscaledDeltaTime);
         TimePlayback?.Tick(UnityEngine.Time.unscaledDeltaTime);
     }
 
-    private void OnDisable() => TimePlayback?.Cancel();
+    private void HandleChoiceCountdownSceneLeaving() => ChoiceCountdown?.Reset(true);
+
+    private void OnDisable()
+    {
+        TimePlayback?.Cancel();
+        ChoiceCountdown?.Reset();
+    }
 
     private void LateUpdate() => HeroineFlagSchedule?.FlushPending();
 
@@ -585,6 +599,7 @@ public class GameStatusService : MonoBehaviour
         HeroineFlagSchedule?.Dispose();
         TimePlayback?.Cancel();
         SceneController.OnSceneChanged -= HandleSceneChanged;
+        SceneController.OnBeforeSceneChange -= HandleChoiceCountdownSceneLeaving;
 
         // 解除解鎖系統的事件訂閱
         ProgressUnlockManager?.UnsubscribeAll();

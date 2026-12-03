@@ -14,6 +14,12 @@ namespace PixelCrushers.DialogueSystem
     {
         public const string RightClickSelectField = "Right Click Select";
         private int responsesAssignedFrame = -1;
+        private Response[] currentResponses = new Response[0];
+        private string choiceMenuKey;
+        private long choiceSession, choiceConversation;
+        private bool responseSubmitted;
+        private bool submitting;
+        private ChoiceCountdownModel ChoiceModel => GameStatusService.Instance != null ? GameStatusService.Instance.ChoiceCountdown : null;
 
         [Serializable]
         public class ButtonPrefabStyle
@@ -50,6 +56,14 @@ namespace PixelCrushers.DialogueSystem
 
         protected override void SetResponseButtons(Response[] responses, Transform target)
         {
+            FinishCountdown();
+            currentResponses = responses ?? new Response[0];
+            choiceMenuKey = Guid.NewGuid().ToString("N");
+            choiceSession = 0;
+            responseSubmitted = false;
+            var nhkUI = dialogueUI as NhkDialogueUI;
+            choiceConversation = nhkUI != null ? nhkUI.ChoiceConversationId : 0;
+            nhkUI?.RegisterChoiceMenu(this);
             responsesAssignedFrame = Time.frameCount;
             // 原生實作以 buttons != null 作為產生模板按鈕的前提。
             if (buttons == null) buttons = new StandardUIResponseButton[0];
@@ -68,6 +82,7 @@ namespace PixelCrushers.DialogueSystem
             try
             {
                 base.SetResponseButtons(responses, target);
+                AttachCountdown();
             }
             finally
             {
@@ -77,41 +92,123 @@ namespace PixelCrushers.DialogueSystem
 
         protected override void OnHidden()
         {
+            FinishCountdown();
             responsesAssignedFrame = -1;
+            currentResponses = new Response[0];
+            choiceMenuKey = null;
             base.OnHidden();
+        }
+
+        public override void HideResponses()
+        {
+            FinishCountdown();
+            responsesAssignedFrame = -1;
+            base.HideResponses();
+        }
+
+        protected override void OnDisable()
+        {
+            FinishCountdown();
+            responsesAssignedFrame = -1;
+            base.OnDisable();
+        }
+
+        // 接管時保留原生按鈕流程，但不讓原生 Timer 再選一次。
+        public override void StartTimer(float timeout, Action timeoutHandler)
+        {
+            var model = ChoiceModel;
+            if (model != null && model.MenuRequested && model.ConversationId == choiceConversation
+                && (model.MenuKey == null || model.MenuKey == choiceMenuKey))
+            {
+                base.StopTimer();
+                return;
+            }
+            base.StartTimer(timeout, timeoutHandler);
+        }
+
+        internal void AttachCountdown()
+        {
+            // 原生先建立按鈕才啟用面板，因此這裡不可要求 activeInHierarchy。
+            if (responsesAssignedFrame < 0 || responseSubmitted || submitting) return;
+            var model = ChoiceModel;
+            if (model != null && model.TryBindMenu(choiceConversation, choiceMenuKey, out long run))
+            {
+                choiceSession = run;
+                base.StopTimer();
+            }
+        }
+
+        private void FinishCountdown()
+        {
+            ChoiceModel?.TryCompleteMenu(choiceSession, choiceMenuKey);
+            choiceSession = 0;
+        }
+
+        internal bool AcceptResponse(Response response)
+        {
+            if (Array.IndexOf(currentResponses, response) < 0) return true;
+            if (responseSubmitted || responsesAssignedFrame < 0) return false;
+            AttachCountdown();
+            responseSubmitted = true;
+            // 先完成本輪，再交給節點 Script / Sequence；它們可以立即開始下一輪。
+            FinishCountdown();
+            return true;
         }
 
         protected override void Update()
         {
             base.Update();
-            // 略過建立選單的那一幀，避免一次右鍵連續選到下一組選項。
-            if (responsesAssignedFrame < 0 || responsesAssignedFrame == Time.frameCount ||
+            AttachCountdown();
+            // 建立當幀不提交，避免同一個輸入或到期狀態穿透到下一組。
+            if (responseSubmitted || responsesAssignedFrame < 0 || responsesAssignedFrame == Time.frameCount ||
                 panelState != PanelState.Open || !hasFocus || topPanel != this || s_isInputDisabled ||
-                !InputDeviceManager.isInputAllowed || !UIButtonKeyTrigger.monitorInput ||
-                !InputDeviceManager.DefaultGetMouseButtonDown(1)) return;
+                !InputDeviceManager.isInputAllowed || !UIButtonKeyTrigger.monitorInput) return;
 
-            // 只在右鍵按下時讀取當前按鈕，讓回收後重新指派的選項沿用最新節點設定。
-            foreach (var responseButton in buttons)
+            var model = ChoiceModel;
+            if (model != null && model.OwnsMenu(choiceSession, choiceMenuKey) && model.IsExpired)
             {
-                if (TrySelectByRightClick(responseButton)) return;
+                var selected = FindChoice(true) ?? FindChoice(false);
+                if (!model.TryCompleteMenu(choiceSession, choiceMenuKey)) return;
+                if (selected != null) Submit(selected);
+                else Debug.LogWarning("[NhkUIMenuPanel] 倒數到期但沒有可用選項，本輪不提交，也不重複嘗試。", this);
+                return;
             }
-            foreach (var instance in instantiatedButtons)
-            {
-                if (instance != null && TrySelectByRightClick(instance.GetComponent<StandardUIResponseButton>())) return;
-            }
+            if (!InputDeviceManager.DefaultGetMouseButtonDown(1)) return;
+            // 右鍵只選勾選項，不套用逾時的第一項備援。
+            var rightClickChoice = FindChoice(true);
+            if (rightClickChoice != null) Submit(rightClickChoice);
         }
 
-        private bool TrySelectByRightClick(StandardUIResponseButton responseButton)
+        private StandardUIResponseButton FindChoice(bool markedOnly)
         {
-            if (responseButton == null || !responseButton.isVisible || !responseButton.isClickable) return false;
-            var response = responseButton.response;
-            if (response == null || !response.enabled || response.destinationEntry == null ||
-                !Field.LookupBool(response.destinationEntry.fields, RightClickSelectField)) return false;
+            // 使用實際 Response 順位，不讓固定位置、樣式池或回收順序改變預設項。
+            foreach (var response in currentResponses)
+            {
+                if (response == null || !response.enabled || response.destinationEntry == null) continue;
+                if (markedOnly && !Field.LookupBool(response.destinationEntry.fields, RightClickSelectField)) continue;
+                foreach (var candidate in buttons)
+                    if (IsEligible(candidate, response)) return candidate;
+                foreach (var instance in instantiatedButtons)
+                {
+                    var candidate = instance != null ? instance.GetComponent<StandardUIResponseButton>() : null;
+                    if (IsEligible(candidate, response)) return candidate;
+                }
+            }
+            return null;
+        }
 
-            var button = responseButton.button;
-            if (button == null || !button.isActiveAndEnabled || !button.IsInteractable()) return false;
-            button.OnSubmit(new UnityEngine.EventSystems.BaseEventData(eventSystem));
-            return true;
+        private static bool IsEligible(StandardUIResponseButton candidate, Response response)
+        {
+            return candidate != null && candidate.response == response && candidate.isVisible && candidate.isClickable
+                && candidate.button != null && candidate.button.isActiveAndEnabled && candidate.button.IsInteractable();
+        }
+
+        private void Submit(StandardUIResponseButton responseButton)
+        {
+            // 提交期間不讓按鈕自訂回呼把新本輪綁回即將消失的選單。
+            submitting = true;
+            try { responseButton.button.OnSubmit(new UnityEngine.EventSystems.BaseEventData(eventSystem)); }
+            finally { submitting = false; }
         }
 
         private StandardUIResponseButton ResolveTemplate(Response response)

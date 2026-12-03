@@ -9,6 +9,8 @@ namespace PixelCrushers.DialogueSystem.SequencerCommands
     /// ShootButtonGroup(Show)
     /// ShootButtonGroup(Hide)
     /// ShootButtonGroup(Refresh)
+    /// ShootButtonGroup(ShowCountdown) / ShootButtonGroup(HideCountdown)：只控制本地倒數顯示。
+    /// ShootButtonGroup(StartFlashing) / ShootButtonGroup(StopFlashing)：開始或取消本地本輪。
     /// 操作名稱不分大小寫，組名精確比對且區分大小寫。
     /// SetID 不自動顯示；Hide 保留組名；RemoveID 不自動隱藏。
     /// Show／Hide 啟動淡入淡出後立即結束指令，不等待動畫完成。
@@ -38,9 +40,13 @@ namespace PixelCrushers.DialogueSystem.SequencerCommands
                 case "show":
                 case "hide":
                 case "refresh":
+                case "showcountdown":
+                case "hidecountdown":
+                case "startflashing":
+                case "stopflashing":
                     break;
                 default:
-                    Warn("請指定有效操作：SetID、RemoveID、Show、Hide 或 Refresh。");
+                    Warn("請指定 SetID、RemoveID、Show、Hide、Refresh、ShowCountdown、HideCountdown、StartFlashing 或 StopFlashing。");
                     return;
             }
 
@@ -76,6 +82,10 @@ namespace PixelCrushers.DialogueSystem.SequencerCommands
                 case "show": controller.Show(); break;
                 case "hide": controller.Hide(); break;
                 case "refresh": controller.Refresh(); break;
+                case "showcountdown": controller.ShowCountdown(); break;
+                case "hidecountdown": controller.HideCountdown(); break;
+                case "startflashing": controller.StartFlashing(); break;
+                case "stopflashing": controller.StopFlashing(); break;
             }
         }
 

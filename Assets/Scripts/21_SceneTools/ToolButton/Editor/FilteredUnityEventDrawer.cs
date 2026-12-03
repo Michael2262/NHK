@@ -346,13 +346,18 @@ internal sealed class FilteredUnityEventDrawer : UnityEventDrawer
     private static Snapshot Capture(SerializedProperty property)
     {
         var result = new Snapshot();
+        string childPrefix = property.propertyPath + ".";
+        int rootDepth = property.depth;
         var iterator = property.Copy();
-        var end = property.GetEndProperty();
         bool children = true;
-        while (iterator.Next(children) && !SerializedProperty.EqualContents(iterator, end))
+        // Next 也會巡覽隱藏欄位；以根節點深度與完整路徑界定子樹，
+        // 不讓快照讀到相鄰事件或外層欄位後再執行 Substring。
+        while (iterator.Next(children) && iterator.depth > rootDepth)
         {
+            string path = iterator.propertyPath;
+            if (!path.StartsWith(childPrefix, StringComparison.Ordinal)) break;
             children = iterator.propertyType == SerializedPropertyType.Generic;
-            var value = new Value { Path = iterator.propertyPath.Substring(property.propertyPath.Length + 1),
+            var value = new Value { Path = path.Substring(childPrefix.Length),
                 Type = iterator.propertyType, IsArray = iterator.isArray && iterator.propertyType != SerializedPropertyType.String };
             if (value.IsArray) value.Data = iterator.arraySize;
             else switch (value.Type)

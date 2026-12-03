@@ -53,6 +53,32 @@ namespace PixelCrushers.DialogueSystem
         // 因此 StoryManager 在 A 還在播放時預先準備「只吞掉下一次 Close」。
         // A 結束後 UI 維持原狀；B 第一句若使用同一字幕板，只更新內容；
         // 若使用不同字幕板，交回 StandardUISubtitleControls 正常切板。
+        internal long ChoiceConversationId { get; private set; }
+        private NhkUIMenuPanel choiceMenu;
+        private ChoiceCountdownModel ChoiceModel => GameStatusService.Instance != null ? GameStatusService.Instance.ChoiceCountdown : null;
+
+        internal void RegisterChoiceMenu(NhkUIMenuPanel panel) => choiceMenu = panel;
+        internal void AttachChoiceMenu() { if (choiceMenu != null) choiceMenu.AttachCountdown(); }
+
+        public override void OnClick(object data)
+        {
+            if (data is Response response && choiceMenu != null && !choiceMenu.AcceptResponse(response)) return;
+            base.OnClick(data);
+        }
+
+        private void EndChoiceConversation()
+        {
+            ChoiceModel?.EndConversation(ChoiceConversationId);
+            ChoiceConversationId = 0;
+            choiceMenu = null;
+        }
+
+        public override void OnDisable()
+        {
+            EndChoiceConversation();
+            base.OnDisable();
+        }
+
         private bool _suppressNextCloseForQueuedHandoff;
         private bool _queuedHandoffCloseWasSuppressed;
 
@@ -78,6 +104,8 @@ namespace PixelCrushers.DialogueSystem
 
         public override void Open()
         {
+            choiceMenu = null;
+            ChoiceConversationId = ChoiceModel != null ? ChoiceModel.OpenConversation() : 0;
             NhkUISubtitlePanel.ResetHiddenPanels();
             // 新對話進入 Open 就代表上一次交接已成功。
             // 放在 StartConversation 的 UI.Open 階段清除，可正確處理「啟動後立即結束」的極短對話：
@@ -88,6 +116,8 @@ namespace PixelCrushers.DialogueSystem
 
         public override void Close()
         {
+            // Queue 即使保留畫面，也不可繼承上一段的倒數或接管要求。
+            EndChoiceConversation();
             // 即使 Queue 交接保留畫面，也不能把上一段的還原記錄帶進下一段。
             NhkUISubtitlePanel.ResetHiddenPanels();
             // 在 Queue 的下一段啟動前清除兩種等待模式，即使這次 Close 被無縫交接吞掉。
@@ -113,6 +143,7 @@ namespace PixelCrushers.DialogueSystem
 
         public override void CloseImmediately()
         {
+            EndChoiceConversation();
             NhkUISubtitlePanel.ResetHiddenPanels();
             NhkAutoDialogueBridge.Find()?.DisableWaitModes();
             base.CloseImmediately();
@@ -146,6 +177,9 @@ namespace PixelCrushers.DialogueSystem
         protected override void ShowResponsesImmediate(Subtitle subtitle, Response[] responses, float timeout)
         {
             responses = FilterResponses(responses);
+            // Menu 可能等待字幕板關閉才生成，先在 UI 入口禁止原生 timeout 啟動。
+            if (ChoiceModel != null && ChoiceModel.MenuRequested && ChoiceModel.ConversationId == ChoiceConversationId)
+                timeout = 0f;
             base.ShowResponsesImmediate(subtitle, responses, timeout);
         }
 

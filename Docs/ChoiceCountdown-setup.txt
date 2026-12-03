@@ -1,0 +1,107 @@
+ChoiceCountdown／ShootButtonGroup 更新與 Unity 設定
+
+一、目前行為：Shoot 使用本地清單，對話倒數保留
+- GameStatusService 持有 ChoiceCountdownModel，同時間只允許一輪共用倒數。
+- 使用不受 Time Scale 影響的時間，不寫入存檔；轉場、讀檔、新遊戲清理。
+- ShootButton 顯示完成、有有效 ID 且 Semen 滿值時，開始閃爍與倒數。
+- 時限內點 Shoot：開啟該 ID 的本地清單。剩餘秒數不重置。
+- Menu Open Delay 可延遲開清單，延遲期間倒數繼續、不能重複點擊。
+- 清單尚未開啟就到期（包括延遲中）：執行 ID 的「未開清單逾時事件」。
+- 清單已開啟後到期：依設定順位，選第一個符合顯示與可點條件的選項。
+- 手動選擇或到期選擇都先結束本輪、關閉清單，再執行該選項的一般／NG 事件。
+- 所有選項都不可用時：本輪結束，警告一次，不執行選項或未開清單逾時事件。
+- 選項沿用文字 Key、圖示、AND／OR 顯示條件、可點 Flag、NG 與每筆事件條件。
+- 已移除舊主按鈕 onPressed 欄位與舊資料編輯入口；本地選項與逾時事件保留。
+- 開清單前顯示 Countdown Root／Text；開啟後切換 Menu Countdown Root／Text。
+- 兩個位置顯示同一份時間。例如總共 6 秒，過 2 秒開清單，清單剩 4 秒。
+- HideCountdown 隱藏兩處本地倒數，不停止計時、不關清單；ShowCountdown 恢復目前位置。
+- 本輪結束後仍滿值不會自動重開。需降到未滿再集滿，或明確 StartFlashing。
+- 切換有效 ID 保留剩餘時間，已開清單會依新 ID 刷新內容。
+- Hide、RemoveID、StopFlashing 或停用控制器取消自己的 Shoot 本輪並關清單。
+- 對話開始／結束不會取消本地本輪；對話 AttachMenu 不可接管本地清單。
+- 本地選項完成後可啟動對話，在對話內自行 Start 新倒數。
+
+二、Unity：ShootButtonGroup Inspector
+1. 保持控制器物件啟用，以 Show／Hide 控制顯示。
+2. Shoot Button：拖入實際可點的 Unity UI Button，須在整體 Canvas Group 階層內。
+   Button 的 On Click 留空，控制器會自動接線。
+3. Shoot Times Text、Canvas Group 沿用原引用；Semen 進度沿用既有顯示元件。
+4. Flash Duration：整輪總秒數，從集滿且按鈕顯示完成開始計時。
+5. Menu Open Delay：點擊至開啟本地清單的等待秒數，設 0 立即開啟。
+6. Options Canvas Group：獨立的本地清單面板，保持物件啟用。
+   不可使用整體 Canvas Group，也不可包含 ShootButtonGroup 控制器或主按鈕。
+7. Options Content：清單面板內的容器，依需求掛 Layout Group 安排選項。
+8. Shoot Button Prefab：Project 中的選項 Prefab，根物件須掛 ToolButtonGroupItemView。
+   該元件的 Button、Text、Icon Image 必須綁好；Button 的 On Click 留空。
+   背景閃爍需要綁 Background Image，Icon Image 與 Button Target Graphic 須分開。
+9. Countdown Root／Text：Shoot 按鈕旁的倒數容器及 TMP。
+10. Menu Countdown Root／Text：本地清單旁另一個倒數容器及 TMP。
+    兩組請使用不同物件；Root 只包含自身文字、背景與裝飾。
+    Root 不可包含控制器、主按鈕或整個清單。TMP 不要掛 LocalizeUI。
+11. Icons：設定選項使用的圖示名稱與 Sprite，Ng 為 NG 狀態固定使用的名稱。
+12. Default ID 指定預設 ID，或沿用外部 SetID；原有流程仍需呼叫 Show。
+
+三、Unity：ID 與事件
+1. Tools > NHK > ShootButtonGroup編輯器，指定場景中的控制器。
+2. 視窗由左至右為「ID 清單」「本地選項直式清單」「詳細設定」。先選 Cum 或其他 ID。
+3. 選項欄底部的「未開清單逾時事件」沿用目前的 onTimeout，例如 PeepBath/TimedOutShoot。
+4. 點選直式清單項目，在右側編輯；第一筆沿用 ID 上的選項，其他筆沿用 options 清單。
+   可新增、刪除、上移、下移；至少保留一筆。移動第一筆不會移動 ID 或逾時事件。
+5. 選中選項後設定 textKey、iconName、顯示／可點條件與「選項點擊事件」。
+   需要 NG 分支時勾 useNgClickEvent，設定「NG 選項點擊事件」。
+6. 每筆事件仍可設定 Flag 條件，複製貼上會保留條件與物件引用。
+7. 舊主按鈕點擊事件與「舊資料」頁已移除。
+   要從某選項播放對話，將啟動事件綁到該選項；已有對話時要立即切換，
+   可用 StoryBridge.PlayConversationInterrupt(string)，它會停止目前對話。
+8. 舊本地選項事件重新啟用，請檢查是否仍是你希望執行的功能。
+   不會把舊主按鈕事件自動複製到第一個選項，也不會清除已綁的逾時事件。
+9. 場景、Prefab、對話資料庫與 .meta 沒有由程式手動修改。
+   若先前已刪除本地 UI，請在 Unity 還原或重新建立，再完成上述引用。
+
+四、對話的共用倒數（仍可獨立使用）
+1. 對話 UI 使用 NhkDialogueUI，選單面板使用 NhkUIMenuPanel。
+2. ChoiceCountdownDisplay 放在保持啟用的 UI 物件上。
+   另外建立獨立 Root，包含倒數背景與 TMP，再拖入該顯示元件。
+   Root 不可包含顯示控制元件，不要把整個 menu 當 Root；TMP 不要掛 LocalizeUI。
+3. 在出現選項前的對話節點 Sequence 放入：
+
+   ChoiceCountdown(Start, 5);
+   ChoiceCountdown(AttachMenu);
+   ChoiceCountdown(Show);
+
+4. Start 獨立開始 5 秒，不自動顯示、不自動接管，不覆蓋既有本輪。
+   Shoot 本地倒數還在執行時無法另開一輪；通常在本地選項完成後才進入這段對話。
+5. AttachMenu 接管目前或同一對話下一組 menu，到期優先選勾 Right Click Select
+   且可見、可點的第一項，沒有則選第一個可用項目。
+   一般右鍵維持只選勾選項，沒有勾選不使用第一項備援。
+6. Show／Hide 只控制對話倒數的顯示。Show 可早於 Start，Hide 不停止時間。
+   對話倒數顯示元件不顯示 Shoot 本地倒數。
+7. 沒有 AttachMenu 時，倒數到 0 只顯示 0，不自選，直到 Cancel 或對話結束。
+8. 手動、右鍵或逾時提交已接管的 menu 後，本輪結束，下一組不繼承。
+   對話結束也清理其本輪；若全無可用選項，到期警告一次並結束本輪。
+9. ChoiceCountdown(Cancel) 明確取消目前共用倒數（包含 Shoot 本地本輪）。
+   下一次開始需另行 Start，或讓 Shoot 重新待命。
+
+五、Unity 需驗證
+- 集滿閃爍，主按鈕旁出現總秒數；點擊後清單開啟，倒數切換位置並延續時間。
+- 完全不點直到到期：只執行未開清單逾時事件一次。
+- 延遲設 2 秒，在剩 1 秒時點擊：不開清單，執行未開清單逾時事件。
+- 開清單後不操作：第一個可見可點選項執行一次；隱藏／不可點選項會略過。
+- 手動選項、NG 分支與事件條件正確；連點、到期同幀不重複執行。
+- 全部選項不可用：關清單、警告一次，沒有逾時事件補發。
+- 開清單期間切 ID／改 Flag／切語言，清單正確刷新。
+- HideCountdown 後數字消失但時間仍走，ShowCountdown 恢復正確位置。
+- Hide／StopFlashing／停用／讀檔／轉場時不殘留面板，不觸發舊回呼。
+- 本地清單期間結束無關對話，不影響本地剩餘時間。
+- 選項事件啟動對話後，Start + AttachMenu + Show 可獨立倒數與自選。
+- 編輯器新增／刪除／重排選項、條件、事件、Undo，以及切 ID 不出現 GUILayout 錯誤。
+
+六、本次恢復修改檔案與驗證
+- ShootButtonGroup.cs：恢復本地選單、條件呈現、選項事件與兩處倒數。
+- ShootButtonGroupEditorWindow.cs：三欄編輯、直式選項清單與重排，移除舊主按鈕事件入口。
+- ChoiceCountdownModel.cs：本地開啟延遲與清單階段、手動／逾時唯一結算。
+- ChoiceCountdownDisplay.cs：對話顯示不混用本地倒數。
+- SequencerCommandChoiceCountdown.cs：更新 AttachMenu 的提示。
+- Tests/Standalone/Test-ChoiceCountdownModel.ps1：純 C# Model 回歸驗證。
+- Docs/ChoiceCountdown-setup.txt：本文件。
+- Unity 編譯與 Play Mode 互動由使用者在 Editor 執行。

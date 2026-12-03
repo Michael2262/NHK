@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
-/// <summary>左側 ID／選項導覽，右側條件與事件編輯；場景綁定由 Inspector 設定。</summary>
+/// <summary>以 ID、選項與設定三欄編輯本地清單及未開清單逾時事件。</summary>
 public sealed class ShootButtonGroupEditorWindow : EditorWindow
 {
     [SerializeField] private ShootButtonGroup controller;
@@ -13,13 +13,14 @@ public sealed class ShootButtonGroupEditorWindow : EditorWindow
     [SerializeField] private int selectedGroup = -1;
     [SerializeField] private int selectedOption = -1;
     private readonly HashSet<int> collapsed = new HashSet<int>();
-    [SerializeField] private Vector2 groupScroll, detailScroll;
+    [SerializeField] private Vector2 groupScroll, optionScroll, detailScroll;
     [SerializeField] private bool showUnityFunctions;
     private SerializedObject data;
     private readonly Dictionary<string, FilteredUnityEventDrawer> drawers = new Dictionary<string, FilteredUnityEventDrawer>();
     private static readonly Color ActiveColor = new Color(0.18f, 0.65f, 0.34f, 0.6f);
     private static readonly Color SelectedColor = new Color(0.25f, 0.65f, 1f);
     private static Snapshot eventClipboard, singleClipboard;
+    private static FlagConditionalEventEditor.ConditionSnapshot singleCondition;
     private bool Locked => EditorApplication.isPlayingOrWillChangePlaymode;
 
     private sealed class Value
@@ -56,7 +57,7 @@ public sealed class ShootButtonGroupEditorWindow : EditorWindow
 
     private void OnEnable()
     {
-        minSize = new Vector2(960, 540);
+        minSize = new Vector2(1100, 540);
         ReleaseData();
         Undo.undoRedoPerformed += OnUndo;
         EditorApplication.playModeStateChanged += OnPlayModeChanged;
@@ -155,9 +156,13 @@ public sealed class ShootButtonGroupEditorWindow : EditorWindow
         controller = next;
         selectedGroup = selectedOption = -1;
         collapsed.Clear();
-        groupScroll = detailScroll = Vector2.zero;
+        groupScroll = optionScroll = detailScroll = Vector2.zero;
         Repaint();
     }
+
+    [SerializeField] private int detailTab;
+    [SerializeField] private bool showConditions;
+    [SerializeField] private bool showNg;
 
     private void OnGUI()
     {
@@ -168,275 +173,252 @@ public sealed class ShootButtonGroupEditorWindow : EditorWindow
         }
         using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
         {
-            GUILayout.Label(Application.isPlaying ? "執行中單例" : "編輯目標", GUILayout.Width(75));
             using (new EditorGUI.DisabledScope(Locked))
             {
                 var next = (ShootButtonGroup)EditorGUILayout.ObjectField(controller, typeof(ShootButtonGroup), true);
                 if (next != controller) { SetController(next); GUIUtility.ExitGUI(); }
-                if (GUILayout.Button("使用選取物件", EditorStyles.toolbarButton, GUILayout.Width(100)))
+                if (GUILayout.Button("使用選取物件", EditorStyles.toolbarButton))
                 { SetController(SelectedController()); GUIUtility.ExitGUI(); }
             }
-            using (new EditorGUI.DisabledScope(controller == null))
-                if (GUILayout.Button("定位", EditorStyles.toolbarButton, GUILayout.Width(45)))
-                    EditorGUIUtility.PingObject(controller.gameObject);
-            showUnityFunctions = GUILayout.Toggle(showUnityFunctions, new GUIContent("顯示 Unity 內建功能", "勾選後使用完整事件選單，既有綁定不受影響。"), EditorStyles.toolbarButton, GUILayout.Width(145));
+            showUnityFunctions = GUILayout.Toggle(showUnityFunctions, "顯示 Unity 內建功能", EditorStyles.toolbarButton);
         }
         if (controller == null)
         {
-            ReleaseData();
-            EditorGUILayout.HelpBox(Application.isPlaying
-                ? "等待 ShootButtonGroup 單例初始化，視窗會自動連接。"
-                : "等待原編輯目標恢復。也可拖入 ShootButtonGroup，或按「使用選取物件」指定目標。", MessageType.Info);
+            EditorGUILayout.HelpBox("請指定場景中的 ShootButtonGroup。試玩時會自動跟隨執行中實例。", MessageType.Info);
             return;
         }
-        if (data == null || data.targetObject != controller) { ReleaseData(); data = new SerializedObject(controller); }
+        if (data == null) data = new SerializedObject(controller);
         data.Update();
+        detailTab = Mathf.Clamp(detailTab, 0, 1);
+        if (Locked) EditorGUILayout.LabelField("目前 ID：" + (controller.CurrentID ?? "無") + "（試玩期間設定唯讀）");
         var groups = data.FindProperty("groups");
-        EditorGUILayout.LabelField("左側選擇 ID／選項，右側編輯。綠底＝目前使用的 ID；藍框＝目前選取。", EditorStyles.miniLabel);
-        string defaultID = data.FindProperty("defaultID").stringValue;
-        if (!string.IsNullOrWhiteSpace(defaultID))
-        {
-            bool found = false;
-            for (int i = 0; i < groups.arraySize; i++)
-                if (string.Equals(groups.GetArrayElementAtIndex(i).FindPropertyRelative("id").stringValue,
-                    defaultID, StringComparison.Ordinal)) { found = true; break; }
-            if (!found) EditorGUILayout.HelpBox("預設 ID 找不到對應分組，初始化後按鈕將保持不可用。", MessageType.Warning);
-        }
-        if (Locked)
-            EditorGUILayout.HelpBox("目前使用的組：" + (controller == ShootButtonGroup.Instance ? controller.CurrentID ?? "無" : "此元件不是執行中的實例")
-                + "。綠底＝遊戲目前使用；藍框＝編輯器選取。試玩期間設定唯讀。", MessageType.Info);
-
         using (new EditorGUILayout.HorizontalScope())
         {
-            using (new EditorGUILayout.VerticalScope(GUILayout.Width(Mathf.Clamp(position.width * 0.31f, 270, 400))))
-                DrawGroups(groups);
-            GUILayout.Space(8);
-            using (new EditorGUILayout.VerticalScope(GUILayout.ExpandWidth(true)))
-            using (var scroll = new EditorGUILayout.ScrollViewScope(detailScroll))
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox, GUILayout.Width(180)))
             {
-                detailScroll = scroll.scrollPosition;
-                float oldWidth = EditorGUIUtility.labelWidth;
-                bool oldWide = EditorGUIUtility.wideMode;
-                try
+                EditorGUILayout.LabelField("ID 清單", EditorStyles.boldLabel);
+                using (new EditorGUI.DisabledScope(Locked))
                 {
-                    EditorGUIUtility.labelWidth = 135;
-                    EditorGUIUtility.wideMode = true;
-                    if (selectedGroup >= 0 && selectedGroup < groups.arraySize) DrawGroup(groups);
-                    else EditorGUILayout.HelpBox("請從左側選擇 ID 或選項，或新增分組。", MessageType.Info);
+                    EditorGUILayout.LabelField("預設 ID", EditorStyles.miniLabel);
+                    EditorGUILayout.PropertyField(data.FindProperty("defaultID"), GUIContent.none);
                 }
-                finally { EditorGUIUtility.labelWidth = oldWidth; EditorGUIUtility.wideMode = oldWide; }
+                using (new EditorGUI.DisabledScope(Locked))
+                    if (GUILayout.Button("新增 ID")) AddGroup(groups);
+                using (var scroll = new EditorGUILayout.ScrollViewScope(groupScroll))
+                {
+                    groupScroll = scroll.scrollPosition;
+                    for (int i = 0; i < groups.arraySize; i++)
+                    {
+                        string id = groups.GetArrayElementAtIndex(i).FindPropertyRelative("id").stringValue;
+                        string suffix = Application.isPlaying && id == controller.CurrentID ? " [目前]" : "";
+                        if (GUILayout.Toggle(selectedGroup == i, (string.IsNullOrWhiteSpace(id) ? "未命名 ID" : id) + suffix, "Button") && selectedGroup != i)
+                        {
+                            // 切組會改變右側控制項數量，結束本次事件後重新 Layout。
+                            Select(i, -1);
+                        }
+                    }
+                }
+            }
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox, GUILayout.Width(220)))
+            {
+                if (selectedGroup >= 0 && selectedGroup < groups.arraySize)
+                    DrawOptionNavigation(groups.GetArrayElementAtIndex(selectedGroup));
+                else EditorGUILayout.LabelField("選擇 ID 後顯示選項", EditorStyles.wordWrappedMiniLabel);
+            }
+            using (new EditorGUILayout.VerticalScope())
+            {
+                using (var scroll = new EditorGUILayout.ScrollViewScope(detailScroll))
+                {
+                    detailScroll = scroll.scrollPosition;
+                    if (selectedGroup >= 0 && selectedGroup < groups.arraySize)
+                    {
+                        var group = groups.GetArrayElementAtIndex(selectedGroup);
+                        string id = group.FindPropertyRelative("id").stringValue;
+                        using (new EditorGUI.DisabledScope(Locked))
+                        {
+                            using (new EditorGUILayout.HorizontalScope())
+                            {
+                                EditorGUILayout.PropertyField(group.FindPropertyRelative("id"), new GUIContent("編輯 ID"));
+                                if (GUILayout.Button("複製 ID", GUILayout.Width(76))) DuplicateGroup(groups, group);
+                                if (GUILayout.Button("刪除 ID", GUILayout.Width(76)))
+                                { groups.DeleteArrayElementAtIndex(selectedGroup); selectedGroup = -1; Commit(); }
+                            }
+                        }
+                        if (string.IsNullOrWhiteSpace(id)) EditorGUILayout.HelpBox("ID 不可空白。", MessageType.Warning);
+                        for (int i = 0; i < groups.arraySize; i++)
+                            if (i != selectedGroup && groups.GetArrayElementAtIndex(i).FindPropertyRelative("id").stringValue == id)
+                            { EditorGUILayout.HelpBox("ID 重複，執行時使用第一筆。", MessageType.Warning); break; }
+                        EditorGUILayout.Space(6);
+                        if (detailTab == 0) DrawOptions(group, id);
+                        else
+                        {
+                            EditorGUILayout.HelpBox("尚未開啟清單就到期時執行，包含等待清單開啟的延遲期間。", MessageType.Info);
+                            DrawAction(group, id, "onTimeout", "逾時事件");
+                        }
+                    }
+                    else EditorGUILayout.HelpBox("從左側選擇 ID，或新增一個 ID 開始設定。", MessageType.Info);
+                }
             }
         }
         data.ApplyModifiedProperties();
     }
 
-    private void DrawGroups(SerializedProperty groups)
+    private void DrawOptionNavigation(SerializedProperty group)
     {
+        var options = group.FindPropertyRelative("options");
+        selectedOption = Mathf.Clamp(selectedOption, -1, options.arraySize - 1);
+        EditorGUILayout.LabelField("本地選項（" + (options.arraySize + 1) + "）", EditorStyles.boldLabel);
+        using (new EditorGUI.DisabledScope(Locked))
+        {
+            if (GUILayout.Button("新增選項"))
+            {
+                int index = options.arraySize++;
+                ResetOption(options.GetArrayElementAtIndex(index));
+                Select(selectedGroup, index);
+            }
+        }
+        using (var scroll = new EditorGUILayout.ScrollViewScope(optionScroll))
+        {
+            optionScroll = scroll.scrollPosition;
+            var rowStyle = new GUIStyle(GUI.skin.button)
+            {
+                alignment = TextAnchor.MiddleLeft,
+                wordWrap = true
+            };
+            for (int i = -1; i < options.arraySize; i++)
+            {
+                var item = i < 0 ? group : options.GetArrayElementAtIndex(i);
+                string caption = item.FindPropertyRelative("label").stringValue;
+                if (string.IsNullOrEmpty(caption)) caption = item.FindPropertyRelative("textKey").stringValue;
+                caption = (i + 2) + ". " + (string.IsNullOrEmpty(caption) ? "未命名選項" : caption);
+                bool selected = detailTab == 0 && selectedOption == i;
+                if (GUILayout.Toggle(selected, new GUIContent(caption, caption), rowStyle, GUILayout.MinHeight(28)) && !selected)
+                    Select(selectedGroup, i);
+            }
+        }
+        using (new EditorGUI.DisabledScope(Locked || detailTab != 0))
         using (new EditorGUILayout.HorizontalScope())
         {
-            using (new EditorGUI.DisabledScope(Locked))
-                if (GUILayout.Button("＋ 新增 ID")) AddGroup(groups);
-            if (GUILayout.Button("全部展開")) { collapsed.Clear(); Commit(); }
-            if (GUILayout.Button("收合"))
-            {
-                for (int i = 0; i < groups.arraySize; i++) collapsed.Add(i);
-                Commit();
-            }
-        }
-        using (var scroll = new EditorGUILayout.ScrollViewScope(groupScroll))
-        {
-            groupScroll = scroll.scrollPosition;
-            bool activeDrawn = false;
-            for (int i = 0; i < groups.arraySize; i++)
-            {
-                var group = groups.GetArrayElementAtIndex(i);
-                var options = group.FindPropertyRelative("options");
-                string id = group.FindPropertyRelative("id").stringValue;
-                bool active = !activeDrawn && Application.isPlaying && controller == ShootButtonGroup.Instance
-                    && !string.IsNullOrWhiteSpace(id) && string.Equals(id, controller.CurrentID, StringComparison.Ordinal);
-                if (active) activeDrawn = true;
-                string name = string.IsNullOrWhiteSpace(id) ? "未命名 ID " + (i + 1) : id;
-                Rect row = EditorGUILayout.GetControlRect(false, 32);
-                PaintRow(row, selectedGroup == i && selectedOption < 0, active);
-                bool expanded = !collapsed.Contains(i);
-                bool next = EditorGUI.Foldout(new Rect(row.x + 4, row.y + 7, 16, 18), expanded, GUIContent.none);
-                if (expanded != next)
+            using (new EditorGUI.DisabledScope(selectedOption < 0))
+                if (GUILayout.Button("上移")) SwapOptions(group, selectedOption, selectedOption - 1);
+            using (new EditorGUI.DisabledScope(selectedOption >= options.arraySize - 1))
+                if (GUILayout.Button("下移")) SwapOptions(group, selectedOption, selectedOption + 1);
+            using (new EditorGUI.DisabledScope(options.arraySize == 0))
+                if (GUILayout.Button("刪除選項"))
                 {
-                    if (next) collapsed.Remove(i); else collapsed.Add(i);
+                    if (selectedOption < 0)
+                    {
+                        Apply(group, Capture(options.GetArrayElementAtIndex(0), "選項", true));
+                        options.DeleteArrayElementAtIndex(0);
+                    }
+                    else options.DeleteArrayElementAtIndex(selectedOption);
+                    selectedOption = Mathf.Clamp(selectedOption, -1, options.arraySize - 1);
                     Commit();
                 }
-                if (GUI.Button(new Rect(row.x + 24, row.y, row.width - 28, row.height),
-                    new GUIContent(name + "  (" + (options.arraySize + 1) + ")" + (active ? " [目前]" : ""), name),
-                    EditorStyles.boldLabel)) Select(i, -1);
-                if (!expanded) continue;
-                for (int b = 0; b <= options.arraySize; b++)
-                {
-                    var option = b == 0 ? group : options.GetArrayElementAtIndex(b - 1);
-                    Rect item = EditorGUILayout.GetControlRect(false, 44);
-                    item.xMin += 18;
-                    PaintRow(item, selectedGroup == i && selectedOption == b, false);
-                    string caption = (b + 1) + ". " + OptionName(option, b) + (b == 0 ? " [預設]" : "");
-                    GUI.Label(new Rect(item.x + 8, item.y + 3, item.width - 16, 20), new GUIContent(caption, caption));
-                    string description = "Icon: " + option.FindPropertyRelative("iconName").stringValue
-                        + (option.FindPropertyRelative("useNgClickEvent").boolValue ? " · NG 分流開啟" : " · NG 分流關閉");
-                    GUI.Label(new Rect(item.x + 8, item.y + 24, item.width - 16, 18), description, EditorStyles.miniLabel);
-                    if (GUI.Button(item, GUIContent.none, GUIStyle.none)) Select(i, b);
-                }
-                using (new EditorGUI.DisabledScope(Locked))
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    if (GUILayout.Button("＋ 新增選項", EditorStyles.miniButton)) AddOption(group, i);
-                    var source = GetSelectedButton();
-                    using (new EditorGUI.DisabledScope(source == null))
-                        if (GUILayout.Button(new GUIContent("＋ 從選中按鈕複製", source == null
-                            ? "請先選中一個來源選項。"
-                            : "將「" + OptionName(source, selectedOption) + "」的完整設定與事件複製到此 ID 末尾。"),
-                            EditorStyles.miniButton)) CopySelectedButton(options, i);
-                }
-            }
+        }
+        EditorGUILayout.LabelField("清單到期時，依順位選擇第一個可見且可點的選項。", EditorStyles.wordWrappedMiniLabel);
+        EditorGUILayout.Space(6);
+        if (GUILayout.Toggle(detailTab == 1, "未開清單逾時事件", "Button", GUILayout.Height(28)) && detailTab != 1)
+        {
+            detailTab = 1;
+            detailScroll = Vector2.zero;
+            Commit();
         }
     }
 
-    private static string OptionName(SerializedProperty option, int index)
+    private void DrawOptions(SerializedProperty group, string id)
     {
-        string label = option.FindPropertyRelative("label").stringValue;
-        if (!string.IsNullOrWhiteSpace(label)) return label;
-        string key = option.FindPropertyRelative("textKey").stringValue;
-        return string.IsNullOrWhiteSpace(key) ? "選項 " + (index + 1) : key;
+        var options = group.FindPropertyRelative("options");
+        selectedOption = Mathf.Clamp(selectedOption, -1, options.arraySize - 1);
+        EditorGUILayout.LabelField("選項 " + (selectedOption + 2) + " 設定", EditorStyles.boldLabel);
+        EditorGUILayout.Space(4);
+        var option = selectedOption < 0 ? group : options.GetArrayElementAtIndex(selectedOption);
+        using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+        using (new EditorGUI.DisabledScope(Locked))
+        {
+            EditorGUILayout.LabelField("基本顯示", EditorStyles.boldLabel);
+            EditorGUI.BeginChangeCheck();
+            DrawField(option, "label", "選項備註");
+            DrawField(option, "textKey", "文字 Key");
+            DrawField(option, "iconName", "圖示");
+            if (EditorGUI.EndChangeCheck()) Commit(false);
+        }
+        using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+        {
+            bool hasConditions = option.FindPropertyRelative("visibilityFlag").objectReferenceValue != null
+                || option.FindPropertyRelative("additionalVisibilityConditions").arraySize > 0
+                || option.FindPropertyRelative("interactableFlag").objectReferenceValue != null;
+            DrawSectionToggle(ref showConditions, "顯示與可點條件" + (hasConditions ? "（已設定）" : "（未設定）"));
+            if (showConditions)
+            using (new EditorGUI.DisabledScope(Locked))
+            {
+                EditorGUI.BeginChangeCheck();
+                DrawField(option, "visibilityFlag", "顯示 Flag");
+                DrawField(option, "invertVisibility", "反轉顯示 Flag");
+                DrawField(option, "visibilityMatchMode", "顯示條件組合");
+                DrawField(option, "additionalVisibilityConditions", "其他顯示條件");
+                EditorGUILayout.Space(4);
+                DrawField(option, "interactableFlag", "可點 Flag");
+                DrawField(option, "invertInteractable", "反轉可點 Flag");
+                if (EditorGUI.EndChangeCheck()) Commit(false);
+            }
+        }
+        using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+        {
+            bool hasNg = option.FindPropertyRelative("useNgClickEvent").boolValue
+                || option.FindPropertyRelative("ngFlag").objectReferenceValue != null
+                || option.FindPropertyRelative("iconName").stringValue == "Ng";
+            DrawSectionToggle(ref showNg, "NG 狀態與分支" + (hasNg ? "（已設定）" : "（未設定）"));
+            if (showNg)
+            using (new EditorGUI.DisabledScope(Locked))
+            {
+                EditorGUI.BeginChangeCheck();
+                DrawField(option, "ngFlag", "NG Flag");
+                DrawField(option, "invertNgFlag", "反轉 NG Flag");
+                DrawField(option, "useNgClickEvent", "NG 時改用獨立事件");
+                if (EditorGUI.EndChangeCheck()) Commit(false);
+            }
+        }
+        EditorGUILayout.Space(6);
+        DrawAction(option, id + " / 選項 " + (selectedOption + 2), "onClick", "選項點擊事件");
+        if (option.FindPropertyRelative("useNgClickEvent").boolValue)
+            DrawAction(option, id + " / 選項 " + (selectedOption + 2), "onNgClick", "NG 選項點擊事件");
     }
 
-    private static void PaintRow(Rect rect, bool selected, bool active)
+    private static void DrawField(SerializedProperty option, string field, string label)
     {
-        EditorGUI.DrawRect(rect, active ? ActiveColor : new Color(0.4f, 0.5f, 0.6f, 0.09f));
-        if (!selected) return;
-        EditorGUI.DrawRect(new Rect(rect.x, rect.y, rect.width, 2), SelectedColor);
-        EditorGUI.DrawRect(new Rect(rect.x, rect.yMax - 2, rect.width, 2), SelectedColor);
-        EditorGUI.DrawRect(new Rect(rect.x, rect.y, 2, rect.height), SelectedColor);
-        EditorGUI.DrawRect(new Rect(rect.xMax - 2, rect.y, 2, rect.height), SelectedColor);
+        var property = option.FindPropertyRelative(field);
+        EditorGUILayout.PropertyField(property, new GUIContent(label, property.tooltip), true);
+    }
+
+    private void DrawSectionToggle(ref bool expanded, string title)
+    {
+        bool next = EditorGUILayout.Foldout(expanded, title, true, EditorStyles.foldoutHeader);
+        if (next == expanded) return;
+        expanded = next;
+        Commit();
+    }
+
+    private void SwapOptions(SerializedProperty group, int from, int to)
+    {
+        var options = group.FindPropertyRelative("options");
+        var a = from < 0 ? group : options.GetArrayElementAtIndex(from);
+        var b = to < 0 ? group : options.GetArrayElementAtIndex(to);
+        var savedA = Capture(a, "選項", true);
+        var savedB = Capture(b, "選項", true);
+        Apply(a, savedB);
+        Apply(b, savedA);
+        Select(selectedGroup, to);
     }
 
     private void Select(int group, int option)
     {
+        if (selectedGroup != group) optionScroll = Vector2.zero;
+        detailTab = 0;
+        detailScroll = Vector2.zero;
         selectedGroup = group;
         selectedOption = option;
-        detailScroll = Vector2.zero;
         Commit();
-    }
-
-    private void AddOption(SerializedProperty group, int groupIndex)
-    {
-        var options = group.FindPropertyRelative("options");
-        int index = options.arraySize++;
-        ResetOption(options.GetArrayElementAtIndex(index));
-        collapsed.Remove(groupIndex);
-        Select(groupIndex, index + 1);
-    }
-
-    private SerializedProperty GetSelectedButton()
-    {
-        if (data == null || selectedGroup < 0 || selectedOption < 0) return null;
-        var groups = data.FindProperty("groups");
-        if (selectedGroup >= groups.arraySize) return null;
-        var group = groups.GetArrayElementAtIndex(selectedGroup);
-        if (selectedOption == 0) return group;
-        var options = group.FindPropertyRelative("options");
-        return selectedOption <= options.arraySize ? options.GetArrayElementAtIndex(selectedOption - 1) : null;
-    }
-
-    private void CopySelectedButton(SerializedProperty options, int groupIndex)
-    {
-        if (Locked || changingPlayMode) return;
-        var source = GetSelectedButton();
-        if (source == null) return;
-        // 先取快照再擴充陣列，支援同組與跨 ID 複製，保留完整 UnityEvent 參數及物件參照。
-        // 第一項與 ID 共用資料容器，只複製選項內容，不帶入 ID 或其他選項。
-        var snapshot = Capture(source, OptionName(source, selectedOption), true);
-        int index = options.arraySize++;
-        Apply(options.GetArrayElementAtIndex(index), snapshot);
-        collapsed.Remove(groupIndex);
-        Select(groupIndex, index + 1);
-    }
-
-    private void DrawGroup(SerializedProperty groups)
-    {
-        var group = groups.GetArrayElementAtIndex(selectedGroup);
-        var options = group.FindPropertyRelative("options");
-        string id = group.FindPropertyRelative("id").stringValue;
-        if (selectedOption < 0 || selectedOption > options.arraySize)
-        {
-            EditorGUILayout.LabelField("ID / " + id, EditorStyles.largeLabel);
-            using (new EditorGUI.DisabledScope(Locked))
-            {
-                EditorGUILayout.PropertyField(group.FindPropertyRelative("id"), new GUIContent("組名／ID"));
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    if (GUILayout.Button("複製此組")) DuplicateGroup(groups, group);
-                    if (GUILayout.Button("刪除此組"))
-                    {
-                        groups.DeleteArrayElementAtIndex(selectedGroup);
-                        selectedGroup = selectedOption = -1;
-                        collapsed.Clear();
-                        Commit();
-                    }
-                    if (GUILayout.Button("新增選項")) AddOption(group, selectedGroup);
-                }
-            }
-            if (string.IsNullOrWhiteSpace(id)) EditorGUILayout.HelpBox("組名／ID 不可空白。", MessageType.Warning);
-            for (int i = 0; i < groups.arraySize; i++)
-                if (i != selectedGroup && groups.GetArrayElementAtIndex(i).FindPropertyRelative("id").stringValue == id)
-                { EditorGUILayout.HelpBox("ID 重複，遊戲切換時只會使用第一組。", MessageType.Warning); break; }
-            EditorGUILayout.HelpBox("共有 " + (options.arraySize + 1)
-                + " 個選項。請從左側選取要編輯的選項。第一項是預設自動播放；其他選項可調整順位。", MessageType.None);
-            EditorGUILayout.HelpBox("中央按鈕依顯示條件動態生成；Prefab 與 Content 請在 Inspector 指定。", MessageType.None);
-            return;
-        }
-
-        var selected = selectedOption == 0 ? group : options.GetArrayElementAtIndex(selectedOption - 1);
-        EditorGUILayout.LabelField(id + " / " + OptionName(selected, selectedOption), EditorStyles.largeLabel);
-        if (selectedOption == 0)
-            EditorGUILayout.HelpBox("第一項為預設自動播放選項，沿用原 ID 的事件。", MessageType.None);
-        else
-        {
-            int index = selectedOption - 1;
-            using (new EditorGUI.DisabledScope(Locked))
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                using (new EditorGUI.DisabledScope(index == 0))
-                    if (GUILayout.Button("上移"))
-                    { options.MoveArrayElement(index, index - 1); selectedOption--; Commit(); }
-                using (new EditorGUI.DisabledScope(index + 1 >= options.arraySize))
-                    if (GUILayout.Button("下移"))
-                    { options.MoveArrayElement(index, index + 1); selectedOption++; Commit(); }
-                if (GUILayout.Button("刪除此選項"))
-                { options.DeleteArrayElementAtIndex(index); selectedOption = -1; Commit(); }
-            }
-        }
-        DrawOption(selected, id + " / " + (selectedOption + 1), "選項設定");
-    }
-
-    private void DrawOption(SerializedProperty option, string id, string title)
-    {
-        EditorGUILayout.LabelField(title, EditorStyles.boldLabel);
-        string[] fields = { "label", "textKey", "iconName", "visibilityFlag", "invertVisibility",
-            "interactableFlag", "invertInteractable", "ngFlag", "invertNgFlag", "useNgClickEvent" };
-        string[] labels = { "備註", "文字 Key", "Icon", "顯示條件", "反轉顯示條件",
-            "可點條件", "反轉可點條件", "NG 條件", "反轉 NG 條件", "啟用 NG 點擊事件" };
-        using (new EditorGUI.DisabledScope(Locked))
-        {
-            for (int i = 0; i < fields.Length; i++)
-            {
-                if (i == 0 || i == 3 || i == 7 || i == 9)
-                {
-                    EditorGUILayout.Space();
-                    EditorGUILayout.LabelField(i == 0 ? "名稱與 Icon" : i == 3 ? "顯示與可點條件"
-                        : i == 7 ? "NG 條件" : "事件分流", EditorStyles.boldLabel);
-                }
-                EditorGUILayout.PropertyField(option.FindPropertyRelative(fields[i]), new GUIContent(labels[i]));
-            }
-        }
-        DrawAction(option, id, "onClick", "一般 Shoot 事件");
-        if (option.FindPropertyRelative("useNgClickEvent").boolValue)
-            DrawAction(option, id, "onNgClick", "NG Shoot 事件");
     }
 
     private static void ResetOption(SerializedProperty option)
@@ -449,57 +431,60 @@ public sealed class ShootButtonGroupEditorWindow : EditorWindow
         foreach (string name in new[] { "invertVisibility", "invertInteractable", "useNgClickEvent" })
             option.FindPropertyRelative(name).boolValue = false;
         option.FindPropertyRelative("invertNgFlag").boolValue = true;
-        option.FindPropertyRelative("onClick.m_PersistentCalls.m_Calls").ClearArray();
-        option.FindPropertyRelative("onNgClick.m_PersistentCalls.m_Calls").ClearArray();
+        option.FindPropertyRelative("visibilityMatchMode").intValue = 0;
+        option.FindPropertyRelative("additionalVisibilityConditions").ClearArray();
+        FlagConditionalEventEditor.ClearEvent(option.FindPropertyRelative("onClick"));
+        FlagConditionalEventEditor.ClearEvent(option.FindPropertyRelative("onNgClick"));
     }
 
     private void DrawAction(SerializedProperty action, string id, string field, string title)
     {
         using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
         {
-            EditorGUILayout.LabelField(title, EditorStyles.largeLabel);
             var property = action.FindPropertyRelative(field);
             string source = controller.name + " / " + id;
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("複製全部事件"))
+                EditorGUILayout.LabelField(title, EditorStyles.boldLabel);
+                if (GUILayout.Button("複製全部", GUILayout.Width(80)))
                 {
                     eventClipboard = Capture(property, source);
                     Commit();
                 }
                 using (new EditorGUI.DisabledScope(!CanPaste(eventClipboard)))
-                    if (GUILayout.Button("貼上全部（覆蓋）")) Paste(property, eventClipboard, false);
+                    if (GUILayout.Button(new GUIContent("貼上覆蓋", eventClipboard == null ? "尚未複製事件" : "來源：" + eventClipboard.Label), GUILayout.Width(80)))
+                        Paste(property, eventClipboard, false);
             }
             if (!drawers.TryGetValue(property.propertyPath, out FilteredUnityEventDrawer drawer))
             {
-                drawer = new FilteredUnityEventDrawer(this, () => controller, () => showUnityFunctions, () => !Locked && !changingPlayMode, item => drawers.ContainsValue(item));
+                drawer = new FilteredUnityEventDrawer(this, () => controller, () => showUnityFunctions, () => !Locked && !changingPlayMode, item => drawers.ContainsValue(item), Commit);
                 drawers.Add(property.propertyPath, drawer);
             }
-            var label = new GUIContent("Shoot 事件");
+            var label = new GUIContent("事件清單");
             Rect eventRect = EditorGUILayout.GetControlRect(false, drawer.GetPropertyHeight(property, label));
             using (new EditorGUI.DisabledScope(Locked)) drawer.OnGUI(eventRect, property, label);
             var calls = property.FindPropertyRelative("m_PersistentCalls.m_Calls");
             int selected = drawer.SelectedIndex;
             using (new EditorGUILayout.HorizontalScope())
             {
+                GUILayout.FlexibleSpace();
                 using (new EditorGUI.DisabledScope(selected < 0 || selected >= calls.arraySize))
-                    if (GUILayout.Button("複製所選事件"))
+                    if (GUILayout.Button("複製所選", GUILayout.Width(90)))
                     {
                         singleClipboard = Capture(calls.GetArrayElementAtIndex(selected), source + " / 第 " + (selected + 1) + " 項");
+                        singleCondition = FlagConditionalEventEditor.CaptureCondition(calls, selected);
                         Commit();
                     }
                 using (new EditorGUI.DisabledScope(!CanPaste(singleClipboard)))
-                    if (GUILayout.Button("貼上單項（新增）")) Paste(calls, singleClipboard, true);
+                    if (GUILayout.Button(new GUIContent("貼上新增", singleClipboard == null ? "尚未複製單項事件" : "來源：" + singleClipboard.Label), GUILayout.Width(90)))
+                        Paste(calls, singleClipboard, true);
+                using (new EditorGUI.DisabledScope(Locked || selected < 0 || selected >= calls.arraySize))
+                    if (GUILayout.Button("刪除所選", GUILayout.Width(90)))
+                    {
+                        FlagConditionalEventEditor.DeleteCall(calls, selected);
+                        Commit();
+                    }
             }
-            using (new EditorGUI.DisabledScope(Locked || selected < 0 || selected >= calls.arraySize))
-                if (GUILayout.Button("刪除所選事件"))
-                {
-                    calls.DeleteArrayElementAtIndex(selected);
-                    Commit();
-                }
-            EditorGUILayout.LabelField("點選事件列後，可複製或刪除單一項目。", EditorStyles.wordWrappedMiniLabel);
-            if (eventClipboard != null) EditorGUILayout.LabelField("全部事件剪貼簿：" + eventClipboard.Label, EditorStyles.wordWrappedMiniLabel);
-            if (singleClipboard != null) EditorGUILayout.LabelField("單項剪貼簿：" + singleClipboard.Label, EditorStyles.wordWrappedMiniLabel);
         }
     }
 
@@ -512,6 +497,7 @@ public sealed class ShootButtonGroupEditorWindow : EditorWindow
         group.FindPropertyRelative("id").stringValue = id;
         // Unity 擴充清單可能複製上一組，新增 ID 時明確清空事件。
         ResetOption(group);
+        FlagConditionalEventEditor.ClearEvent(group.FindPropertyRelative("onTimeout"));
         group.FindPropertyRelative("options").ClearArray();
         collapsed.Remove(index);
         Select(index, -1);
@@ -560,6 +546,7 @@ public sealed class ShootButtonGroupEditorWindow : EditorWindow
         if (append)
         {
             int index = destination.arraySize++;
+            FlagConditionalEventEditor.PasteCondition(destination, index, singleCondition);
             destination = destination.GetArrayElementAtIndex(index);
         }
         Apply(destination, snapshot);
@@ -570,19 +557,24 @@ public sealed class ShootButtonGroupEditorWindow : EditorWindow
     private static Snapshot Capture(SerializedProperty property, string label, bool optionOnly = false)
     {
         var result = new Snapshot { Label = label, FromPlay = EditorApplication.isPlayingOrWillChangePlaymode };
+        string childPrefix = property.propertyPath + ".";
+        int rootDepth = property.depth;
         var iterator = property.Copy();
-        var end = property.GetEndProperty();
         bool children = true;
-        while (iterator.Next(children) && !SerializedProperty.EqualContents(iterator, end))
+        // 複製整組或單一事件時，都只能讀取指定根節點的子欄位。
+        while (iterator.Next(children) && iterator.depth > rootDepth)
         {
-            if (optionOnly && iterator.depth == property.depth + 1
-                && (iterator.name == "id" || iterator.name == "options"))
+            string path = iterator.propertyPath;
+            if (!path.StartsWith(childPrefix, StringComparison.Ordinal)) break;
+            if (optionOnly && iterator.depth == rootDepth + 1
+                && (iterator.name == "id" || iterator.name == "options"
+                    || iterator.name == "onTimeout"))
             {
                 children = false;
                 continue;
             }
             children = iterator.propertyType == SerializedPropertyType.Generic;
-            var value = new Value { Path = iterator.propertyPath.Substring(property.propertyPath.Length + 1),
+            var value = new Value { Path = path.Substring(childPrefix.Length),
                 Type = iterator.propertyType, IsArray = iterator.isArray && iterator.propertyType != SerializedPropertyType.String };
             if (value.IsArray) value.Data = iterator.arraySize;
             else switch (value.Type)
@@ -620,12 +612,15 @@ public sealed class ShootButtonGroupEditorWindow : EditorWindow
         }
     }
 
-    private void Commit()
+    private void Commit() => Commit(true);
+
+    private void Commit(bool clearFocus)
     {
         // SerializedObject 負責 Undo、場景 dirty 與 Prefab override。
         data.ApplyModifiedProperties();
         drawers.Clear();
-        GUI.FocusControl(null);
+        // 文字編輯時保留焦點；切換選項或增刪事件才清除，避免每打一字就失焦。
+        if (clearFocus) GUI.FocusControl(null);
         Repaint();
         GUIUtility.ExitGUI();
     }
