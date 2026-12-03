@@ -63,6 +63,10 @@ public sealed class WoodenManBehaviour : MonoBehaviour
         "冷卻期間不觸發新預告，但操作仍照常判定 Awake 增加與滿值。\n" +
         "倒數跟隨 Time.timeScale，Pause 時保留剩餘時間。0 表示取消結束後的冷卻，預告期間仍不重複觸發。")]
     [SerializeField, Min(0f)] private float warningCooldownSeconds = 1f;
+    [Tooltip("以次數計算，不是秒數。每次預告結束且允許注視時，沒抽中就扣 1；扣到 0 後的下一次抽選必定注視。\n" +
+        "例如設定 10：連續 10 次沒抽中，第 11 次必定注視。每次實際進入注視後重設，0 表示每次都必定注視。\n" +
+        "關閉注視權限時不扣減或重設；暫停與接續保留次數，新一輪重設。")]
+    [SerializeField, Min(0)] private int forcedLookingCountdown = 10;
     [SerializeField] private List<StageSettings> stages = new List<StageSettings>
     {
         new StageSettings(),
@@ -107,6 +111,7 @@ public sealed class WoodenManBehaviour : MonoBehaviour
     public double WarningRemaining => model?.GetWarningRemaining(Time.timeAsDouble) ?? 0d;
     public double IdleRemaining => model?.GetIdleRemaining(Time.timeAsDouble) ?? 0d;
     public double LookingGraceRemaining => model?.GetLookingGraceRemaining(Time.timeAsDouble) ?? 0d;
+    public int ForcedLookingRemaining => model?.ForcedLookingRemaining ?? forcedLookingCountdown;
 
     /// <summary>在已載入場景尋找唯一啟用中的元件；每次查找目前 ID，避免換角或轉場後使用舊參照。</summary>
     public static bool TryFindByID(string id, out WoodenManBehaviour target, out string error)
@@ -178,7 +183,7 @@ public sealed class WoodenManBehaviour : MonoBehaviour
             HeroineStatusModel source = heroine;
             var next = new WoodenManModel(MaxAwareness, lookingIncrease, warningSeconds, idleSeconds, definitions,
                 () => source.Awake, source.AddAwake, warningCooldownSeconds: warningCooldownSeconds,
-                lookingGraceSeconds: lookingGraceSeconds);
+                lookingGraceSeconds: lookingGraceSeconds, forcedLookingCountdown: forcedLookingCountdown);
             next.CanTriggerLooking = canTriggerLooking;
 
             StageSettings[] selected = GetStageSettings();
@@ -246,7 +251,7 @@ public sealed class WoodenManBehaviour : MonoBehaviour
             if (string.IsNullOrWhiteSpace(heroineID) || heroineID != heroineID.Trim())
                 return "角色／Behaviour ID 不可空白或含前後空格。";
             WoodenManModel.ValidateSettings(MaxAwareness, lookingIncrease, warningSeconds, idleSeconds,
-                BuildDefinitions(), warningCooldownSeconds, lookingGraceSeconds);
+                BuildDefinitions(), warningCooldownSeconds, lookingGraceSeconds, forcedLookingCountdown);
             return null;
         }
         catch (ArgumentException exception) { return exception.Message; }

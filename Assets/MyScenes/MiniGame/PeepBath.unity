@@ -1206,6 +1206,70 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_MaskInteraction: 0
   m_SpriteSortPoint: 0
+--- !u!1 &139235174
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 139235176}
+  - component: {fileID: 139235175}
+  m_Layer: 5
+  m_Name: SlangSpeedButtons
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &139235175
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 139235174}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 30649d3a9faa99c48a7b1166b86bf2a0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.HorizontalLayoutGroup
+  m_Padding:
+    m_Left: 0
+    m_Right: 0
+    m_Top: 0
+    m_Bottom: 0
+  m_ChildAlignment: 7
+  m_Spacing: 6.7
+  m_ChildForceExpandWidth: 1
+  m_ChildForceExpandHeight: 1
+  m_ChildControlWidth: 1
+  m_ChildControlHeight: 0
+  m_ChildScaleWidth: 0
+  m_ChildScaleHeight: 0
+  m_ReverseArrangement: 0
+--- !u!224 &139235176
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 139235174}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1.00008, y: 1.00008, z: 1.00008}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 323133152}
+  - {fileID: 1554598831}
+  m_Father: {fileID: 567955377}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 768.42145, y: -251.8101}
+  m_SizeDelta: {x: 396.71, y: 79.59}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &149708343
 GameObject:
   m_ObjectHideFlags: 0
@@ -1600,33 +1664,14 @@ MonoBehaviour:
     Conditions: []
     ToActivate: []
     ToDeactivate:
-    - {fileID: 0}
+    - {fileID: 139235174}
     - {fileID: 1160196628}
-  - StateName: "\u7B2C\u4E8C\u6B21\u4EE5\u5F8C\u9032\u4F86"
-    Priority: 1
+  - StateName: "slang\u4E2D"
+    Priority: 0
     Logic: 0
-    Conditions:
-    - Definition: {fileID: 11400000, guid: d3efee5c28d3a844a9d1201746a4c83a, type: 2}
-      RequiredState: 1
-      Comparison: 0
-      TargetValue: 0
+    Conditions: []
     ToActivate:
-    - {fileID: 0}
-    - {fileID: 1160196628}
-    - {fileID: 0}
-    - {fileID: 0}
-    ToDeactivate:
-    - {fileID: 0}
-  - StateName: "\u53EF\u4EA4\u6D89"
-    Priority: 1
-    Logic: 0
-    Conditions:
-    - Definition: {fileID: 11400000, guid: b10895b6d68bea44fb9698d95a328ac4, type: 2}
-      RequiredState: 0
-      Comparison: 4
-      TargetValue: 1
-    ToActivate:
-    - {fileID: 0}
+    - {fileID: 139235174}
     ToDeactivate: []
 --- !u!1001 &225319654
 PrefabInstance:
@@ -1920,6 +1965,124 @@ MonoBehaviour:
   facialMode: 0
   spineController: {fileID: 0}
   parts: []
+--- !u!1001 &323133151
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 139235176}
+    m_Modifications:
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_Pivot.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_Pivot.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 78
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -9719.223
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3735334882182363504, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
+      value: 
+      objectReference: {fileID: 37890380}
+    - target: {fileID: 3735334882182363504, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
+      value: PlayGroup
+      objectReference: {fileID: 0}
+    - target: {fileID: 3735334882182363504, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
+      value: SpineListBridge, Assembly-CSharp
+      objectReference: {fileID: 0}
+    - target: {fileID: 3735334882182363504, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Arguments.m_StringArgument
+      value: Slang_S1
+      objectReference: {fileID: 0}
+    - target: {fileID: 9085275669390812864, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_Name
+      value: SlangSpeed1_Button
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+--- !u!224 &323133152 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+  m_PrefabInstance: {fileID: 323133151}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &328142290
 GameObject:
   m_ObjectHideFlags: 0
@@ -3319,7 +3482,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5589821236534787388, guid: 77ef8b2cf4e1ab8469a70bb862212448, type: 3}
       propertyPath: onHoldCompleted.m_PersistentCalls.m_Calls.Array.data[1].m_Arguments.m_StringArgument
-      value: "\u7576\u4E0B\u52D5\u4F5C/\u6062\u5FA9"
+      value: "ButtonGroup/\u6062\u5FA9"
       objectReference: {fileID: 0}
     - target: {fileID: 5589821236534787388, guid: 77ef8b2cf4e1ab8469a70bb862212448, type: 3}
       propertyPath: onHoldCompleted.m_PersistentCalls.m_Calls.Array.data[2].m_Arguments.m_StringArgument
@@ -4717,6 +4880,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2002290085}
+  - {fileID: 139235176}
   m_Father: {fileID: 1364929328}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -6877,11 +7041,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 709696548}
   m_CullTransparentMesh: 1
---- !u!1 &716950417 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 872237346396489389, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
-  m_PrefabInstance: {fileID: 7496158893867688958}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &719767232
 GameObject:
   m_ObjectHideFlags: 0
@@ -8307,7 +8466,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
   m_PrefabInstance: {fileID: 7496158893867688958}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 716950417}
+  m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 43e4142683573e04da19b2aae8ddf226, type: 3}
@@ -11220,6 +11379,7 @@ MonoBehaviour:
   idleSeconds: 5.5
   lookingGraceSeconds: 1
   warningCooldownSeconds: 1
+  forcedLookingCountdown: 2
   stages:
   - stageName: "\u653E\u9B06"
     threshold: 0
@@ -13979,7 +14139,7 @@ GameObject:
   - component: {fileID: 1364929328}
   - component: {fileID: 1364929329}
   m_Layer: 5
-  m_Name: AllButtonGroup
+  m_Name: ButtonGroupSwitcher
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -16948,6 +17108,128 @@ Transform:
   - {fileID: 1869719527}
   m_Father: {fileID: 1983401528}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &1554598830
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 139235176}
+    m_Modifications:
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_Pivot.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_Pivot.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 78
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -9719.223
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3735334882182363504, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
+      value: 
+      objectReference: {fileID: 37890380}
+    - target: {fileID: 3735334882182363504, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
+      value: PlayGroup
+      objectReference: {fileID: 0}
+    - target: {fileID: 3735334882182363504, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
+      value: SpineListBridge, Assembly-CSharp
+      objectReference: {fileID: 0}
+    - target: {fileID: 3735334882182363504, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Arguments.m_StringArgument
+      value: Slang_S2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7040939449907918825, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_text
+      value: "\u52A0\u901F"
+      objectReference: {fileID: 0}
+    - target: {fileID: 9085275669390812864, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+      propertyPath: m_Name
+      value: SlangSpeed2_Button
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+--- !u!224 &1554598831 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 1124771075592812289, guid: 828d569c48aaa674daa2c69fdcc9c142, type: 3}
+  m_PrefabInstance: {fileID: 1554598830}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1569914354
 GameObject:
   m_ObjectHideFlags: 0
@@ -26390,6 +26672,44 @@ MonoBehaviour:
     track: 1
     nextGroupName: 
     checkGroupName: 
+  - collection: Slang
+    groupName: Slang_S2
+    clips:
+    - animationName: GG_Pos1
+      repeatCount: 1
+      isLoop: 0
+      isRandom: 0
+    - animationName: GG_Slang1_S2
+      repeatCount: 1
+      isLoop: 1
+      isRandom: 0
+    track: 1
+    nextGroupName: 
+    checkGroupName: 
+  - collection: Slang
+    groupName: GG_Slang1_AlmostShoot
+    clips:
+    - animationName: GG_Pos1
+      repeatCount: 1
+      isLoop: 0
+      isRandom: 0
+    - animationName: GG_Slang1_AlmostShoot
+      repeatCount: 1
+      isLoop: 1
+      isRandom: 0
+    track: 1
+    nextGroupName: 
+    checkGroupName: 
+  - collection: Cum
+    groupName: Cum_Paper
+    clips:
+    - animationName: GG_Cum_Paper
+      repeatCount: 1
+      isLoop: 0
+      isRandom: 0
+    track: 1
+    nextGroupName: 
+    checkGroupName: 
   simulateConditionalTransitionCheck: 0
 --- !u!114 &1983401534
 MonoBehaviour:
@@ -26996,7 +27316,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5589821236534787388, guid: 77ef8b2cf4e1ab8469a70bb862212448, type: 3}
       propertyPath: onHoldCompleted.m_PersistentCalls.m_Calls.Array.data[0].m_Arguments.m_StringArgument
-      value: "\u7576\u4E0B\u52D5\u4F5C/\u8B66\u6025\u95DC\u9580"
+      value: "ButtonGroup/\u8B66\u6025\u95DC\u9580"
       objectReference: {fileID: 0}
     - target: {fileID: 5589821236534787388, guid: 77ef8b2cf4e1ab8469a70bb862212448, type: 3}
       propertyPath: onHoldCompleted.m_PersistentCalls.m_Calls.Array.data[1].m_Arguments.m_StringArgument
@@ -27435,191 +27755,6 @@ MonoBehaviour:
           m_Calls: []
         callConditions: []
       ConditionalOnEnter: []
-  - GroupName: "\u7576\u4E0B\u52D5\u4F5C"
-    States:
-    - StateName: "\u5077\u770B"
-      StateFlag: {fileID: 0}
-      OnEnter:
-        m_PersistentCalls:
-          m_Calls:
-          - m_Target: {fileID: 875724169}
-            m_TargetAssemblyTypeName: InsertCGActor, Assembly-CSharp
-            m_MethodName: Play
-            m_Mode: 5
-            m_Arguments:
-              m_ObjectArgument: {fileID: 0}
-              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-              m_IntArgument: 0
-              m_FloatArgument: 0
-              m_StringArgument: Peep
-              m_BoolArgument: 0
-            m_CallState: 2
-          - m_Target: {fileID: 200591385}
-            m_TargetAssemblyTypeName: SceneTimerController, Assembly-CSharp
-            m_MethodName: StartTimer
-            m_Mode: 5
-            m_Arguments:
-              m_ObjectArgument: {fileID: 0}
-              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-              m_IntArgument: 0
-              m_FloatArgument: 0
-              m_StringArgument: PeepLoop
-              m_BoolArgument: 0
-            m_CallState: 2
-          - m_Target: {fileID: 1756748358}
-            m_TargetAssemblyTypeName: SpritePositionBridge, Assembly-CSharp
-            m_MethodName: MoveTo
-            m_Mode: 5
-            m_Arguments:
-              m_ObjectArgument: {fileID: 0}
-              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-              m_IntArgument: 0
-              m_FloatArgument: 0
-              m_StringArgument: Open
-              m_BoolArgument: 0
-            m_CallState: 2
-          - m_Target: {fileID: 1125392753}
-            m_TargetAssemblyTypeName: WoodenManBehaviour, Assembly-CSharp
-            m_MethodName: SetCanTriggerLooking
-            m_Mode: 6
-            m_Arguments:
-              m_ObjectArgument: {fileID: 0}
-              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-              m_IntArgument: 0
-              m_FloatArgument: 0
-              m_StringArgument: 
-              m_BoolArgument: 1
-            m_CallState: 2
-        callConditions:
-        - Enabled: 0
-          Flag: {fileID: 0}
-          Invert: 0
-        - Enabled: 0
-          Flag: {fileID: 0}
-          Invert: 0
-        - Enabled: 0
-          Flag: {fileID: 0}
-          Invert: 0
-        - Enabled: 0
-          Flag: {fileID: 0}
-          Invert: 0
-      OnExit:
-        m_PersistentCalls:
-          m_Calls: []
-        callConditions: []
-      ConditionalOnEnter: []
-    - StateName: "\u5077\u81EA\u6170"
-      StateFlag: {fileID: 0}
-      OnEnter:
-        m_PersistentCalls:
-          m_Calls:
-          - m_Target: {fileID: 1756748358}
-            m_TargetAssemblyTypeName: SpritePositionBridge, Assembly-CSharp
-            m_MethodName: MoveTo
-            m_Mode: 5
-            m_Arguments:
-              m_ObjectArgument: {fileID: 0}
-              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-              m_IntArgument: 0
-              m_FloatArgument: 0
-              m_StringArgument: Open
-              m_BoolArgument: 0
-            m_CallState: 2
-          - m_Target: {fileID: 822632065}
-            m_TargetAssemblyTypeName: ShootButtonGroup, Assembly-CSharp
-            m_MethodName: Show
-            m_Mode: 1
-            m_Arguments:
-              m_ObjectArgument: {fileID: 0}
-              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-              m_IntArgument: 0
-              m_FloatArgument: 0
-              m_StringArgument: 
-              m_BoolArgument: 0
-            m_CallState: 2
-          - m_Target: {fileID: 1125392753}
-            m_TargetAssemblyTypeName: WoodenManBehaviour, Assembly-CSharp
-            m_MethodName: SetCanTriggerLooking
-            m_Mode: 6
-            m_Arguments:
-              m_ObjectArgument: {fileID: 0}
-              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-              m_IntArgument: 0
-              m_FloatArgument: 0
-              m_StringArgument: 
-              m_BoolArgument: 1
-            m_CallState: 2
-          - m_Target: {fileID: 37890380}
-            m_TargetAssemblyTypeName: SpineListBridge, Assembly-CSharp
-            m_MethodName: PlayGroup
-            m_Mode: 5
-            m_Arguments:
-              m_ObjectArgument: {fileID: 0}
-              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-              m_IntArgument: 0
-              m_FloatArgument: 0
-              m_StringArgument: Slang_S1
-              m_BoolArgument: 1
-            m_CallState: 2
-        callConditions:
-        - Enabled: 0
-          Flag: {fileID: 0}
-          Invert: 0
-        - Enabled: 0
-          Flag: {fileID: 0}
-          Invert: 0
-        - Enabled: 0
-          Flag: {fileID: 0}
-          Invert: 0
-        - Enabled: 0
-          Flag: {fileID: 0}
-          Invert: 0
-      OnExit:
-        m_PersistentCalls:
-          m_Calls: []
-        callConditions: []
-      ConditionalOnEnter: []
-    - StateName: "\u5B89\u5168"
-      StateFlag: {fileID: 0}
-      OnEnter:
-        m_PersistentCalls:
-          m_Calls:
-          - m_Target: {fileID: 200591385}
-            m_TargetAssemblyTypeName: SceneTimerController, Assembly-CSharp
-            m_MethodName: CancelTimer
-            m_Mode: 1
-            m_Arguments:
-              m_ObjectArgument: {fileID: 0}
-              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-              m_IntArgument: 0
-              m_FloatArgument: 0
-              m_StringArgument: PeepLoop
-              m_BoolArgument: 0
-            m_CallState: 2
-          - m_Target: {fileID: 1756748358}
-            m_TargetAssemblyTypeName: SpritePositionBridge, Assembly-CSharp
-            m_MethodName: MoveTo
-            m_Mode: 5
-            m_Arguments:
-              m_ObjectArgument: {fileID: 0}
-              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-              m_IntArgument: 0
-              m_FloatArgument: 0
-              m_StringArgument: Half
-              m_BoolArgument: 0
-            m_CallState: 2
-        callConditions:
-        - Enabled: 0
-          Flag: {fileID: 0}
-          Invert: 0
-        - Enabled: 0
-          Flag: {fileID: 0}
-          Invert: 0
-      OnExit:
-        m_PersistentCalls:
-          m_Calls: []
-        callConditions: []
-      ConditionalOnEnter: []
     - StateName: "\u8B66\u6025\u95DC\u9580"
       StateFlag: {fileID: 0}
       OnEnter:
@@ -27736,6 +27871,191 @@ MonoBehaviour:
         - Enabled: 0
           Flag: {fileID: 0}
           Invert: 0
+        - Enabled: 0
+          Flag: {fileID: 0}
+          Invert: 0
+        - Enabled: 0
+          Flag: {fileID: 0}
+          Invert: 0
+      OnExit:
+        m_PersistentCalls:
+          m_Calls: []
+        callConditions: []
+      ConditionalOnEnter: []
+  - GroupName: "\u7576\u4E0B\u52D5\u4F5C"
+    States:
+    - StateName: "\u5077\u770B"
+      StateFlag: {fileID: 11400000, guid: bba72937f8c45e74789c3b6d940240e6, type: 2}
+      OnEnter:
+        m_PersistentCalls:
+          m_Calls:
+          - m_Target: {fileID: 875724169}
+            m_TargetAssemblyTypeName: InsertCGActor, Assembly-CSharp
+            m_MethodName: Play
+            m_Mode: 5
+            m_Arguments:
+              m_ObjectArgument: {fileID: 0}
+              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+              m_IntArgument: 0
+              m_FloatArgument: 0
+              m_StringArgument: Peep
+              m_BoolArgument: 0
+            m_CallState: 2
+          - m_Target: {fileID: 200591385}
+            m_TargetAssemblyTypeName: SceneTimerController, Assembly-CSharp
+            m_MethodName: StartTimer
+            m_Mode: 5
+            m_Arguments:
+              m_ObjectArgument: {fileID: 0}
+              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+              m_IntArgument: 0
+              m_FloatArgument: 0
+              m_StringArgument: PeepLoop
+              m_BoolArgument: 0
+            m_CallState: 2
+          - m_Target: {fileID: 1756748358}
+            m_TargetAssemblyTypeName: SpritePositionBridge, Assembly-CSharp
+            m_MethodName: MoveTo
+            m_Mode: 5
+            m_Arguments:
+              m_ObjectArgument: {fileID: 0}
+              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+              m_IntArgument: 0
+              m_FloatArgument: 0
+              m_StringArgument: Open
+              m_BoolArgument: 0
+            m_CallState: 2
+          - m_Target: {fileID: 1125392753}
+            m_TargetAssemblyTypeName: WoodenManBehaviour, Assembly-CSharp
+            m_MethodName: SetCanTriggerLooking
+            m_Mode: 6
+            m_Arguments:
+              m_ObjectArgument: {fileID: 0}
+              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+              m_IntArgument: 0
+              m_FloatArgument: 0
+              m_StringArgument: 
+              m_BoolArgument: 1
+            m_CallState: 2
+        callConditions:
+        - Enabled: 0
+          Flag: {fileID: 0}
+          Invert: 0
+        - Enabled: 0
+          Flag: {fileID: 0}
+          Invert: 0
+        - Enabled: 0
+          Flag: {fileID: 0}
+          Invert: 0
+        - Enabled: 0
+          Flag: {fileID: 0}
+          Invert: 0
+      OnExit:
+        m_PersistentCalls:
+          m_Calls: []
+        callConditions: []
+      ConditionalOnEnter: []
+    - StateName: "\u5077\u81EA\u6170"
+      StateFlag: {fileID: 11400000, guid: 22d1e5116addfd94dbcb5ffa41b2ca30, type: 2}
+      OnEnter:
+        m_PersistentCalls:
+          m_Calls:
+          - m_Target: {fileID: 1756748358}
+            m_TargetAssemblyTypeName: SpritePositionBridge, Assembly-CSharp
+            m_MethodName: MoveTo
+            m_Mode: 5
+            m_Arguments:
+              m_ObjectArgument: {fileID: 0}
+              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+              m_IntArgument: 0
+              m_FloatArgument: 0
+              m_StringArgument: Open
+              m_BoolArgument: 0
+            m_CallState: 2
+          - m_Target: {fileID: 822632065}
+            m_TargetAssemblyTypeName: ShootButtonGroup, Assembly-CSharp
+            m_MethodName: Show
+            m_Mode: 1
+            m_Arguments:
+              m_ObjectArgument: {fileID: 0}
+              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+              m_IntArgument: 0
+              m_FloatArgument: 0
+              m_StringArgument: 
+              m_BoolArgument: 0
+            m_CallState: 2
+          - m_Target: {fileID: 1125392753}
+            m_TargetAssemblyTypeName: WoodenManBehaviour, Assembly-CSharp
+            m_MethodName: SetCanTriggerLooking
+            m_Mode: 6
+            m_Arguments:
+              m_ObjectArgument: {fileID: 0}
+              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+              m_IntArgument: 0
+              m_FloatArgument: 0
+              m_StringArgument: 
+              m_BoolArgument: 1
+            m_CallState: 2
+          - m_Target: {fileID: 37890380}
+            m_TargetAssemblyTypeName: SpineListBridge, Assembly-CSharp
+            m_MethodName: PlayGroup
+            m_Mode: 5
+            m_Arguments:
+              m_ObjectArgument: {fileID: 0}
+              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+              m_IntArgument: 0
+              m_FloatArgument: 0
+              m_StringArgument: Slang_S1
+              m_BoolArgument: 1
+            m_CallState: 2
+        callConditions:
+        - Enabled: 0
+          Flag: {fileID: 0}
+          Invert: 0
+        - Enabled: 0
+          Flag: {fileID: 0}
+          Invert: 0
+        - Enabled: 0
+          Flag: {fileID: 0}
+          Invert: 0
+        - Enabled: 0
+          Flag: {fileID: 0}
+          Invert: 0
+      OnExit:
+        m_PersistentCalls:
+          m_Calls: []
+        callConditions: []
+      ConditionalOnEnter: []
+    - StateName: "\u5B89\u5168"
+      StateFlag: {fileID: 0}
+      OnEnter:
+        m_PersistentCalls:
+          m_Calls:
+          - m_Target: {fileID: 200591385}
+            m_TargetAssemblyTypeName: SceneTimerController, Assembly-CSharp
+            m_MethodName: CancelTimer
+            m_Mode: 1
+            m_Arguments:
+              m_ObjectArgument: {fileID: 0}
+              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+              m_IntArgument: 0
+              m_FloatArgument: 0
+              m_StringArgument: PeepLoop
+              m_BoolArgument: 0
+            m_CallState: 2
+          - m_Target: {fileID: 1756748358}
+            m_TargetAssemblyTypeName: SpritePositionBridge, Assembly-CSharp
+            m_MethodName: MoveTo
+            m_Mode: 5
+            m_Arguments:
+              m_ObjectArgument: {fileID: 0}
+              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+              m_IntArgument: 0
+              m_FloatArgument: 0
+              m_StringArgument: Half
+              m_BoolArgument: 0
+            m_CallState: 2
+        callConditions:
         - Enabled: 0
           Flag: {fileID: 0}
           Invert: 0
@@ -33312,7 +33632,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].options.Array.data[0].iconName
-      value: Null
+      value: Ng
+      objectReference: {fileID: 0}
+    - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: groups.Array.data[0].onClick.callConditions.Array.size
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: groups.Array.data[0].onTimeout.callConditions.Array.size
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.size
@@ -33324,11 +33652,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onTimeout.m_PersistentCalls.m_Calls.Array.size
-      value: 1
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[0].m_Mode
-      value: 5
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[1].m_Mode
@@ -33339,9 +33667,13 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: groups.Array.data[0].options.Array.data[0].onClick.callConditions.Array.size
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
       value: 
-      objectReference: {fileID: 1114200273}
+      objectReference: {fileID: 37890380}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[1].m_Target
       value: 
@@ -33356,6 +33688,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onTimeout.m_PersistentCalls.m_Calls.Array.data[0].m_Mode
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: groups.Array.data[0].onTimeout.m_PersistentCalls.m_Calls.Array.data[1].m_Mode
       value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
@@ -33364,6 +33700,10 @@ PrefabInstance:
       objectReference: {fileID: 1204007418}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onTimeout.m_PersistentCalls.m_Calls.Array.data[0].m_Target
+      value: 
+      objectReference: {fileID: 37890380}
+    - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: groups.Array.data[0].onTimeout.m_PersistentCalls.m_Calls.Array.data[1].m_Target
       value: 
       objectReference: {fileID: 1204007418}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
@@ -33380,7 +33720,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
-      value: Track01_Body
+      value: StopList
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[1].m_MethodName
@@ -33399,20 +33739,28 @@ PrefabInstance:
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: groups.Array.data[0].onTimeout.m_PersistentCalls.m_Calls.Array.data[1].m_CallState
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onPressed.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
       value: PlayConversationQueue
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onTimeout.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
-      value: PlayConversationQueue
+      value: StopList
+      objectReference: {fileID: 0}
+    - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: groups.Array.data[0].onTimeout.m_PersistentCalls.m_Calls.Array.data[1].m_MethodName
+      value: PlayConversationInterrupt
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.size
-      value: 1
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
-      value: SpineAniPlayBridge, Assembly-CSharp
+      value: SpineListBridge, Assembly-CSharp
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[1].m_TargetAssemblyTypeName
@@ -33428,22 +33776,30 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onTimeout.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
+      value: SpineListBridge, Assembly-CSharp
+      objectReference: {fileID: 0}
+    - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: groups.Array.data[0].onTimeout.m_PersistentCalls.m_Calls.Array.data[1].m_TargetAssemblyTypeName
       value: StoryBridge, Assembly-CSharp
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[0].m_Arguments.m_StringArgument
-      value: GG_Slang_Cum
+      value: Cum_Paper
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[1].m_Arguments.m_StringArgument
-      value: Missionary/Slang/Shoot
+      value: PeepBath/Shoot/Paper
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[0].m_Mode
-      value: 5
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[1].m_Mode
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[2].m_Mode
       value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
@@ -33452,14 +33808,22 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].onTimeout.m_PersistentCalls.m_Calls.Array.data[0].m_Arguments.m_StringArgument
-      value: PeepBath/TimedOutShoot
+      value: Cum_Paper
+      objectReference: {fileID: 0}
+    - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: groups.Array.data[0].onTimeout.m_PersistentCalls.m_Calls.Array.data[1].m_Arguments.m_StringArgument
+      value: PeepBath/Shoot/Paper
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
       value: 
-      objectReference: {fileID: 1114200273}
+      objectReference: {fileID: 37890380}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[1].m_Target
+      value: 
+      objectReference: {fileID: 1204007418}
+    - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[2].m_Target
       value: 
       objectReference: {fileID: 1204007418}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
@@ -33471,11 +33835,19 @@ PrefabInstance:
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[2].m_CallState
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
-      value: Track01_Body
+      value: StopList
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[1].m_MethodName
+      value: PlayConversationInterrupt
+      objectReference: {fileID: 0}
+    - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[2].m_MethodName
       value: PlayConversationInterrupt
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
@@ -33499,20 +33871,32 @@ PrefabInstance:
       value: UnityEngine.Object, UnityEngine
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: groups.Array.data[0].onTimeout.m_PersistentCalls.m_Calls.Array.data[1].m_Arguments.m_ObjectArgumentAssemblyTypeName
+      value: UnityEngine.Object, UnityEngine
+      objectReference: {fileID: 0}
+    - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
-      value: SpineAniPlayBridge, Assembly-CSharp
+      value: SpineListBridge, Assembly-CSharp
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[1].m_TargetAssemblyTypeName
       value: StoryBridge, Assembly-CSharp
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[2].m_TargetAssemblyTypeName
+      value: StoryBridge, Assembly-CSharp
+      objectReference: {fileID: 0}
+    - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[0].m_Arguments.m_StringArgument
-      value: GG_Cum
+      value: Cum_Paper
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[1].m_Arguments.m_StringArgument
-      value: Missionary/Slang/Shoot
+      value: PeepBath/Shoot/Paper
+      objectReference: {fileID: 0}
+    - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[2].m_Arguments.m_StringArgument
+      value: PeepBath/Shoot/Paper
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[0].m_Arguments.m_ObjectArgumentAssemblyTypeName
@@ -33520,6 +33904,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[1].m_Arguments.m_ObjectArgumentAssemblyTypeName
+      value: UnityEngine.Object, UnityEngine
+      objectReference: {fileID: 0}
+    - target: {fileID: 3607712803654350147, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: groups.Array.data[0].options.Array.data[0].onClick.m_PersistentCalls.m_Calls.Array.data[2].m_Arguments.m_ObjectArgumentAssemblyTypeName
       value: UnityEngine.Object, UnityEngine
       objectReference: {fileID: 0}
     - target: {fileID: 4925945722568542001, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
@@ -33579,12 +33967,36 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5628720552179324006, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.size
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5628720552179324006, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Mode
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 5628720552179324006, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
       value: 
-      objectReference: {fileID: 716950417}
+      objectReference: {fileID: 37890380}
+    - target: {fileID: 5628720552179324006, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_CallState
+      value: 2
+      objectReference: {fileID: 0}
     - target: {fileID: 5628720552179324006, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
-      value: 
+      value: PlayGroup
+      objectReference: {fileID: 0}
+    - target: {fileID: 5628720552179324006, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
+      value: SpineListBridge, Assembly-CSharp
+      objectReference: {fileID: 0}
+    - target: {fileID: 5628720552179324006, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Arguments.m_StringArgument
+      value: GG_Slang1_AlmostShoot
+      objectReference: {fileID: 0}
+    - target: {fileID: 5628720552179324006, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Arguments.m_ObjectArgumentAssemblyTypeName
+      value: UnityEngine.Object, UnityEngine
       objectReference: {fileID: 0}
     - target: {fileID: 6045949986802427994, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: m_AnchoredPosition.x

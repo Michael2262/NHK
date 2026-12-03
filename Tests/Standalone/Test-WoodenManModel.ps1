@@ -41,11 +41,11 @@ namespace WoodenManModelVerification
 
         private static Model Create(float maximum, float looking, float warningSeconds, float idleSeconds,
             IReadOnlyList<Model.Stage> stages, Func<double> random = null, AwakeSource source = null,
-            float cooldown = 1f, float grace = 0.5f)
+            float cooldown = 1f, float grace = 0.5f, int countdown = 10)
         {
             source = source ?? new AwakeSource { Maximum = maximum };
             var model = new Model(maximum, looking, warningSeconds, idleSeconds, stages,
-                () => source.Value, source.Add, random, cooldown, grace);
+                () => source.Value, source.Add, random, cooldown, grace, countdown);
             Sources.Add(model, source);
             source.Changed += model.SynchronizeAwareness;
             return model;
@@ -944,6 +944,127 @@ namespace WoodenManModelVerification
                     "延遲更新或凍結遊戲時間不應吃掉寬限。");
                 m.NotifyAction(10.5d);
                 Check(m.Awareness == 10f, "實際注視半秒後應恢復判定。");
+            });
+            test("預設連續十次未中後，第十一次預告結束必定注視並重設", () =>
+            {
+                var m = Make(lookingChance: 0f);
+                int looking = 0;
+                m.OnStateEntered += state =>
+                {
+                    if (state != Model.PlayState.Looking) return;
+                    looking++;
+                    Check(m.ForcedLookingRemaining == 10, "注視事件前應先重設次數。");
+                };
+                m.Start(0d);
+                for (int i = 0; i < 10; i++)
+                {
+                    double now = i * 3d;
+                    m.NotifyAction(now);
+                    Check(m.State == Model.PlayState.Warning && m.ForcedLookingRemaining == 10 - i,
+                        "預告開始時不應提前扣次數。");
+                    m.Tick(now + 1d);
+                    m.Tick(now + 1d);
+                    Check(m.State == Model.PlayState.Safe && m.ForcedLookingRemaining == 9 - i,
+                        "未命中應只扣一次；扣到零的當次仍不注視。");
+                }
+                m.NotifyAction(30d);
+                Check(m.State == Model.PlayState.Warning && looking == 0, "保證注視仍須先完成預告。");
+                m.NotifyAction(31d);
+                Check(m.State == Model.PlayState.Looking && looking == 1
+                    && m.GetLookingGraceRemaining(31d) == 0.5d && m.Awareness == 0f,
+                    "保證注視應沿用事件、寬限與 Awake 規則。");
+                m.Tick(35d);
+                Check(m.State == Model.PlayState.Safe && m.ForcedLookingRemaining == 10,
+                    "解除注視不是抽選，不應扣減次數。");
+            });
+
+            test("一般抽中注視也會重設自訂倒數，後續未命中重新累積", () =>
+            {
+                var draws = new Queue<double>(new[] { 0.9d, 0.1d, 0.9d });
+                var m = Create(100f, 10f, 1f, 4f,
+                    new[] { new Model.Stage("測試", 0f, 0f, 1f, 1f, 0.5f) },
+                    () => draws.Dequeue(), cooldown: 0f, countdown: 3);
+                m.Start(0d); m.NotifyAction(0d); m.Tick(1d);
+                Check(m.ForcedLookingRemaining == 2, "第一次未命中應扣一。");
+                m.NotifyAction(2d); m.Tick(3d);
+                Check(m.State == Model.PlayState.Looking && m.ForcedLookingRemaining == 3,
+                    "一般抽中也應重設，不能只在強制注視後重設。");
+                m.Tick(7d); m.NotifyAction(7d); m.Tick(8d);
+                Check(m.ForcedLookingRemaining == 2 && draws.Count == 0, "注視後未重新計次或多抽亂數。");
+            });
+
+            test("零次代表每次預告結束必定注視，保證注視不再消耗亂數", () =>
+            {
+                var stages = new[] { new Model.Stage("測試", 0f, 0f, 1f, 1f, 0.5f) };
+                var m = Create(100f, 10f, 1f, 4f, stages,
+                    () => { throw new Exception("保證注視不應抽亂數。"); }, cooldown: 0f, countdown: 0);
+                m.Start(0d); m.NotifyAction(0d); m.Tick(1d);
+                Check(m.State == Model.PlayState.Looking && m.ForcedLookingRemaining == 0, "零次未強制注視。");
+                m.Tick(5d); m.NotifyAction(5d); m.Tick(6d);
+                Check(m.State == Model.PlayState.Looking, "零次應每次都注視。");
+                ExpectInvalid(() => Model.ValidateSettings(100f, 10f, 1f, 4f, stages,
+                    forcedLookingCountdown: -1));
+            });
+
+            test("關閉注視權限不扣次數，零次保證保留至再次允許注視", () =>
+            {
+                var m = Create(100f, 10f, 1f, 4f,
+                    new[] { new Model.Stage("測試", 0f, 0f, 1f, 1f, 0f) }, cooldown: 0f, countdown: 1);
+                m.CanTriggerLooking = false;
+                m.Start(0d); m.NotifyAction(0d); m.Tick(1d);
+                Check(m.State == Model.PlayState.Safe && m.ForcedLookingRemaining == 1,
+                    "禁止注視時不應扣減。");
+                m.NotifyAction(2d); m.CanTriggerLooking = true; m.Tick(3d);
+                Check(m.State == Model.PlayState.Safe && m.ForcedLookingRemaining == 0,
+                    "依預告結束時的權限扣次數，當次不應提前注視。");
+                m.NotifyAction(4d); m.CanTriggerLooking = false; m.Tick(5d);
+                Check(m.State == Model.PlayState.Safe && m.ForcedLookingRemaining == 0,
+                    "保證注視不能繞過開關，也不能消耗待用保證。");
+                m.CanTriggerLooking = true;
+                m.NotifyAction(6d); m.Tick(7d);
+                Check(m.State == Model.PlayState.Looking && m.ForcedLookingRemaining == 1,
+                    "重新允許後應使用保證並重設。");
+            });
+
+            test("關閉權限時即使亂數抽中也不重設已累積的次數", () =>
+            {
+                var draws = new Queue<double>(new[] { 0.9d, 0.1d });
+                var m = Create(100f, 10f, 1f, 4f,
+                    new[] { new Model.Stage("測試", 0f, 0f, 1f, 1f, 0.5f) },
+                    () => draws.Dequeue(), cooldown: 0f, countdown: 2);
+                m.Start(0d); m.NotifyAction(0d); m.Tick(1d);
+                m.CanTriggerLooking = false;
+                m.NotifyAction(2d); m.Tick(3d);
+                Check(m.State == Model.PlayState.Safe && m.ForcedLookingRemaining == 1 && draws.Count == 0,
+                    "未實際注視時應保留次數，並維持原本關閉權限時的抽選流程。");
+            });
+
+            test("暫停與重複開始保留次數，停止後新一輪重設", () =>
+            {
+                var m = Create(100f, 10f, 1f, 4f,
+                    new[] { new Model.Stage("測試", 0f, 0f, 1f, 1f, 0f) }, cooldown: 0f, countdown: 2);
+                m.Start(0d); m.NotifyAction(0d); m.Tick(1d);
+                m.Start(1d); m.NotifyAction(2d); m.Pause(2.5d); m.Tick(99d);
+                Check(m.ForcedLookingRemaining == 1, "暫停或重複開始不應改變次數。");
+                m.Start(100d); m.Tick(100.5d);
+                Check(m.State == Model.PlayState.Safe && m.ForcedLookingRemaining == 0,
+                    "接續後應沿用原次數。");
+                m.Stop(); m.Start(101d);
+                Check(m.ForcedLookingRemaining == 2, "停止後新一輪應回到設定值。");
+            });
+
+            test("預告中滿值取消抽選，降低 Awake 開始新一輪重設次數", () =>
+            {
+                var m = Create(100f, 10f, 1f, 4f,
+                    new[] { new Model.Stage("測試", 0f, 0f, 1f, 1f, 0f) }, cooldown: 0f, countdown: 2);
+                m.Start(0d); m.NotifyAction(0d); m.Tick(1d);
+                m.NotifyAction(2d);
+                Sources[m].Set(100f); m.Tick(3d);
+                Check(m.State == Model.PlayState.Full && m.ForcedLookingRemaining == 1,
+                    "未完成的預告不應扣次數。");
+                Sources[m].Set(20f); m.Start(4d);
+                Check(m.State == Model.PlayState.Safe && m.ForcedLookingRemaining == 2 && m.Awareness == 20f,
+                    "新一輪應重設次數且不修改 Awake。");
             });
             return results.ToArray();
         }

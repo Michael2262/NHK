@@ -16,6 +16,7 @@ public sealed class ShootButtonGroupEditorWindow : EditorWindow
     [SerializeField] private Vector2 groupScroll, optionScroll, detailScroll;
     [SerializeField] private bool showUnityFunctions;
     private SerializedObject data;
+    private bool refreshAfterUndo;
     private readonly Dictionary<string, FilteredUnityEventDrawer> drawers = new Dictionary<string, FilteredUnityEventDrawer>();
     private static readonly Color ActiveColor = new Color(0.18f, 0.65f, 0.34f, 0.6f);
     private static readonly Color SelectedColor = new Color(0.25f, 0.65f, 1f);
@@ -74,7 +75,13 @@ public sealed class ShootButtonGroupEditorWindow : EditorWindow
     }
 
     private void ReleaseData() { drawers.Clear(); data?.Dispose(); data = null; }
-    private void OnUndo() { ReleaseData(); selectedGroup = selectedOption = -1; collapsed.Clear(); Repaint(); }
+    private void OnUndo()
+    {
+        // 物件欄位操作也可能伴隨 Undo 通知；不可因此取消使用者選取的 ID。
+        // 延後至 Layout 重建，避免拖放回呼尚在使用 SerializedProperty 時將它釋放。
+        refreshAfterUndo = true;
+        Repaint();
+    }
     private void OnInspectorUpdate()
     {
         ResolveController();
@@ -150,6 +157,7 @@ public sealed class ShootButtonGroupEditorWindow : EditorWindow
     private void SetController(ShootButtonGroup next)
     {
         if (Locked || changingPlayMode) { ResolveController(); return; }
+        if (controller == next) { Repaint(); return; }
         if (controller != null) data?.ApplyModifiedProperties();
         RememberEditController(next);
         ReleaseData();
@@ -166,6 +174,12 @@ public sealed class ShootButtonGroupEditorWindow : EditorWindow
 
     private void OnGUI()
     {
+        if (refreshAfterUndo)
+        {
+            if (Event.current.type != EventType.Layout) { Repaint(); return; }
+            ReleaseData();
+            refreshAfterUndo = false;
+        }
         if (changingPlayMode)
         {
             EditorGUILayout.HelpBox("正在切換試玩模式，完成後會自動連接控制器。", MessageType.Info);
@@ -192,6 +206,9 @@ public sealed class ShootButtonGroupEditorWindow : EditorWindow
         detailTab = Mathf.Clamp(detailTab, 0, 1);
         if (Locked) EditorGUILayout.LabelField("目前 ID：" + (controller.CurrentID ?? "無") + "（試玩期間設定唯讀）");
         var groups = data.FindProperty("groups");
+        // Undo 刪除 ID／選項後才修正失效索引，既有有效選取保持不變。
+        if (selectedGroup >= groups.arraySize)
+            selectedGroup = selectedOption = -1;
         using (new EditorGUILayout.HorizontalScope())
         {
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox, GUILayout.Width(180)))

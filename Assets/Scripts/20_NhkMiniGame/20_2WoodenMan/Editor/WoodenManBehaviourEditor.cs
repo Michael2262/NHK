@@ -30,6 +30,7 @@ public sealed class WoodenManBehaviourEditor : Editor
             Draw("idleSeconds", "停手解除時間（秒）");
             Draw("lookingGraceSeconds", "注視時寬限時間（秒）");
             Draw("warningCooldownSeconds", "預告冷卻時間（秒）");
+            Draw("forcedLookingCountdown", "強制注視倒數（次）");
 
             Heading("② 警覺階段清單");
             SerializedProperty mode = serializedObject.FindProperty("stageMode");
@@ -74,6 +75,9 @@ public sealed class WoodenManBehaviourEditor : Editor
             EditorGUILayout.DoubleField("預告剩餘時間", behaviour.WarningRemaining);
             EditorGUILayout.DoubleField("停手解除剩餘時間", behaviour.IdleRemaining);
             EditorGUILayout.DoubleField("注視寬限剩餘時間", behaviour.LookingGraceRemaining);
+            EditorGUILayout.IntField(new GUIContent("強制注視剩餘次數",
+                "0 表示下次預告結束必定注視，仍須開啟注視權限。實際注視後回到基本規則的設定值。"),
+                behaviour.ForcedLookingRemaining);
         }
     }
 

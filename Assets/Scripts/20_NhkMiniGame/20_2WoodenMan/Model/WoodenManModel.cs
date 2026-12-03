@@ -36,6 +36,7 @@ public sealed class WoodenManModel
     private readonly double warningSeconds;
     private readonly double idleSeconds;
     private readonly double lookingGraceSeconds;
+    private readonly int forcedLookingCountdown;
     private double lookingGraceExpiresAt;
     private double pausedLookingGraceRemaining;
     // 啟動時擷取設定；預告結束與注視解除共用此冷卻長度。
@@ -62,6 +63,8 @@ public sealed class WoodenManModel
     public bool IsPaused { get; private set; }
     /// <summary>只控制預告結束時能否進入注視；不暫停判定，也不解除已開始的注視。</summary>
     public bool CanTriggerLooking { get; set; } = true;
+    /// <summary>可再未命中的次數；0 表示下次預告結束必定注視，仍受注視權限限制。</summary>
+    public int ForcedLookingRemaining { get; private set; }
     public bool IsRunning => !IsPaused
         && (State == PlayState.Safe || State == PlayState.Warning || State == PlayState.Looking);
     public int Revision { get; private set; }
@@ -73,10 +76,10 @@ public sealed class WoodenManModel
     public WoodenManModel(float maxAwareness, float lookingIncrease, float warningSeconds,
         float idleSeconds, IReadOnlyList<Stage> definitions, Func<float> readAwareness,
         Action<float> addAwareness, Func<double> nextRandom = null, float warningCooldownSeconds = 1f,
-        float lookingGraceSeconds = 0.5f)
+        float lookingGraceSeconds = 0.5f, int forcedLookingCountdown = 10)
     {
         ValidateSettings(maxAwareness, lookingIncrease, warningSeconds, idleSeconds, definitions,
-            warningCooldownSeconds, lookingGraceSeconds);
+            warningCooldownSeconds, lookingGraceSeconds, forcedLookingCountdown);
         this.readAwareness = readAwareness ?? throw new ArgumentNullException(nameof(readAwareness));
         this.addAwareness = addAwareness ?? throw new ArgumentNullException(nameof(addAwareness));
         MaxAwareness = maxAwareness;
@@ -84,6 +87,8 @@ public sealed class WoodenManModel
         this.warningSeconds = warningSeconds;
         this.idleSeconds = idleSeconds;
         this.lookingGraceSeconds = lookingGraceSeconds;
+        this.forcedLookingCountdown = forcedLookingCountdown;
+        ForcedLookingRemaining = forcedLookingCountdown;
         this.warningCooldownSeconds = warningCooldownSeconds;
         stages = new Stage[definitions.Count];
         for (int i = 0; i < stages.Length; i++) stages[i] = definitions[i];
@@ -93,12 +98,14 @@ public sealed class WoodenManModel
 
     public static void ValidateSettings(float maxAwareness, float lookingIncrease,
         float warningSeconds, float idleSeconds, IReadOnlyList<Stage> definitions, float warningCooldownSeconds = 1f,
-        float lookingGraceSeconds = 0.5f)
+        float lookingGraceSeconds = 0.5f, int forcedLookingCountdown = 10)
     {
         RequirePositive(maxAwareness, "警覺上限");
         RequirePositive(lookingIncrease, "注視時警覺增加量");
         RequirePositive(warningSeconds, "預告時間");
         RequirePositive(idleSeconds, "停手解除時間");
+        if (forcedLookingCountdown < 0)
+            throw new ArgumentException("強制注視倒數必須是非負整數；0 表示每次預告結束都必定注視（仍受注視權限限制）。");
         if (!IsFinite(lookingGraceSeconds) || lookingGraceSeconds < 0f)
             throw new ArgumentException("注視時寬限時間必須是有限的非負數；0 表示立即接受判定。");
         if (!IsFinite(warningCooldownSeconds) || warningCooldownSeconds < 0f)
@@ -154,6 +161,7 @@ public sealed class WoodenManModel
             }
 
             State = PlayState.Safe;
+            ForcedLookingRemaining = forcedLookingCountdown;
             ClearLookingGrace();
             expiresAt = 0d;
             pausedRemaining = 0d;
@@ -185,6 +193,7 @@ public sealed class WoodenManModel
     public void Stop()
     {
         State = PlayState.Inactive;
+        ForcedLookingRemaining = forcedLookingCountdown;
         ClearLookingGrace();
         IsPaused = false;
         expiresAt = 0d;
@@ -293,8 +302,20 @@ public sealed class WoodenManModel
     private bool Advance(double now)
     {
         if ((State != PlayState.Warning && State != PlayState.Looking) || now < expiresAt) return true;
-        // 在預告結束當下套用開關；即使抽中回頭，關閉時仍回到安全並進入冷卻。
-        if (State == PlayState.Warning && Roll(pendingLookingChance) && CanTriggerLooking)
+        bool enterLooking = false;
+        if (State == PlayState.Warning)
+        {
+            // 先檢查剩餘次數再抽選：本次未命中扣到 0，必定注視要等下次預告結束。
+            bool selectedLooking = ForcedLookingRemaining <= 0 || Roll(pendingLookingChance);
+            // 關閉權限時不消耗次數或必定注視機會，且不能繞過場景的注視開關。
+            if (CanTriggerLooking)
+            {
+                enterLooking = selectedLooking;
+                ForcedLookingRemaining = selectedLooking
+                    ? forcedLookingCountdown : Math.Max(0, ForcedLookingRemaining - 1);
+            }
+        }
+        if (enterLooking)
         {
             State = PlayState.Looking;
             // 從實際派送回頭事件的時間起算，確保演出有完整的檢查時間。
