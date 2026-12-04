@@ -49,6 +49,10 @@ public class ProgressUnlockManager
     private readonly Dictionary<string, Action<int>> _heroineHandlers
         = new Dictionary<string, Action<int>>();
 
+    // Awake 使用浮點數事件，另存 handler 以便解除訂閱。
+    private readonly Dictionary<string, Action<float>> _heroineAwakeHandlers
+        = new Dictionary<string, Action<float>>();
+
     // 主角的 handler，目前監聽房間髒亂變化
     private Action<int> _protagonistHandler;
 
@@ -190,7 +194,7 @@ public class ProgressUnlockManager
     // ==========================================================
     private void SubscribeAll()
     {
-        // ── 女主角：Libido / Trust / HCount / Affinity / Mood ──
+        // ── 女主角：Libido / Trust / HCount / Affinity / Mood / Awake ──
         foreach (var kv in _heroines)
         {
             string id = kv.Key;
@@ -212,6 +216,14 @@ public class ProgressUnlockManager
             model.OnMoodChanged += handler;
 
             _heroineHandlers[id] = handler;
+
+            Action<float> awakeHandler = (_) =>
+            {
+                EvaluateRulesForHeroine(id);
+                ApplyMirrorsForHeroine(id);
+            };
+            model.OnAwakeChanged += awakeHandler;
+            _heroineAwakeHandlers[id] = awakeHandler;
         }
 
         // ── 主角：房間髒亂 ──
@@ -251,8 +263,12 @@ public class ProgressUnlockManager
             kv.Value.OnHCountChanged -= handler;
             kv.Value.OnAffinityChanged -= handler;
             kv.Value.OnMoodChanged -= handler;
+
+            if (_heroineAwakeHandlers.TryGetValue(kv.Key, out var awakeHandler))
+                kv.Value.OnAwakeChanged -= awakeHandler;
         }
         _heroineHandlers.Clear();
+        _heroineAwakeHandlers.Clear();
 
         if (_protagonistHandler != null && _protagonist != null)
         {

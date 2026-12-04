@@ -44,7 +44,7 @@ public enum ComparisonOp
 
 /// <summary>
 /// 解鎖條件要檢查的數值類型。
-/// Libido / Trust / HCount / Affinity / Mood 屬於女主角，需搭配 heroineID；
+/// Libido / Trust / HCount / Affinity / Mood / Awake 屬於女主角，需搭配 heroineID；
 /// RoomMessLevel 屬於主角，DayIndex 屬於時間系統，兩者都不需要 heroineID。
 /// </summary>
 public enum UnlockStatType
@@ -57,7 +57,9 @@ public enum UnlockStatType
     Affinity = 9,
     Mood = 10,
     [InspectorName("DayIndex（天數 / Day X）")]
-    DayIndex = 11
+    DayIndex = 11,
+    [InspectorName("Awake（無條件捨去小數）")]
+    Awake = 12
 }
 
 /// <summary>
@@ -69,7 +71,7 @@ public class UnlockStatCondition
 {
     [Tooltip(
         "要檢查的數值。\n" +
-        "Libido / Trust / HCount / Affinity / Mood 查 Rule 指定的女主角；\n" +
+        "Libido / Trust / HCount / Affinity / Mood / Awake 查 Rule 指定的女主角（Awake 無條件捨去小數）；\n" +
         "RoomMessLevel 查主角，DayIndex 查目前遊戲天數（Day X）。"
     )]
     public UnlockStatType stat = UnlockStatType.Libido;
@@ -104,17 +106,18 @@ public class UnlockStatCondition
 /// <summary>
 /// 數值映射 (Sync / 鏡像)：讓某個 Progress Value 變數「永遠等於」某個數值的當下值。
 /// 與門檻規則不同 —— 不判斷大小、不寫固定值，數值一變就把當前值忠實寫入 target。
+/// Awake 為浮點數，寫入整數 Progress Value 前會無條件捨去小數。
 ///
-/// 來源數值是女主角 (Libido / Trust / HCount / Affinity / Mood) 時需填 heroineID；
+/// 來源數值是女主角 (Libido / Trust / HCount / Affinity / Mood / Awake) 時需填 heroineID；
 /// 來源是主角或時間數值時 heroineID 留空。
 /// </summary>
 [Serializable]
 public class StatMirror
 {
-    [Tooltip("來源數值。女主角數值需搭配下方 heroineID；RoomMessLevel 與 DayIndex 忽略 heroineID。")]
+    [Tooltip("來源數值。女主角數值需搭配下方 heroineID；RoomMessLevel 與 DayIndex 忽略 heroineID。Awake 無條件捨去小數後同步。")]
     public UnlockStatType stat = UnlockStatType.Libido;
 
-    [Tooltip("來源為女主角數值 (Libido / Trust / HCount / Affinity / Mood) 時必填；主角或時間數值留空。")]
+    [Tooltip("來源為女主角數值 (Libido / Trust / HCount / Affinity / Mood / Awake) 時必填；主角或時間數值留空。")]
     public string heroineID;
 
     [Tooltip("要忠實寫入當前值的 Progress Value 變數。")]
@@ -143,11 +146,13 @@ public static class ProgressUnlockUtility
             || stat == UnlockStatType.Trust
             || stat == UnlockStatType.Mood
             || stat == UnlockStatType.Affinity
-            || stat == UnlockStatType.HCount;
+            || stat == UnlockStatType.HCount
+            || stat == UnlockStatType.Awake;
     }
 
     /// <summary>
     /// 取出指定數值的當前值。對應的 Model 為 null 時回傳 false。
+    /// Awake 無條件捨去小數，供整數映射與條件比較共用。
     /// </summary>
     public static bool TryGetStatValue(
         UnlockStatType stat,
@@ -179,6 +184,10 @@ public static class ProgressUnlockUtility
             case UnlockStatType.HCount:
                 if (heroine == null) return false;
                 value = heroine.HCount;
+                return true;
+            case UnlockStatType.Awake:
+                if (heroine == null) return false;
+                value = Mathf.FloorToInt(heroine.Awake);
                 return true;
 
             case UnlockStatType.RoomMessLevel:

@@ -1667,7 +1667,7 @@ MonoBehaviour:
     - {fileID: 139235174}
     - {fileID: 1160196628}
   - StateName: "slang\u4E2D"
-    Priority: 0
+    Priority: 1
     Logic: 0
     Conditions:
     - Definition: {fileID: 11400000, guid: 22d1e5116addfd94dbcb5ffa41b2ca30, type: 2}
@@ -1676,6 +1676,25 @@ MonoBehaviour:
       TargetValue: 0
     ToActivate:
     - {fileID: 139235174}
+    ToDeactivate: []
+  - StateName: "\u53EF\u64A4\u9000"
+    Priority: 1
+    Logic: 0
+    Conditions:
+    - Definition: {fileID: 11400000, guid: 22d1e5116addfd94dbcb5ffa41b2ca30, type: 2}
+      RequiredState: 1
+      Comparison: 0
+      TargetValue: 0
+    - Definition: {fileID: 11400000, guid: e4b4b0218a535704f9bfe78e41bf81e4, type: 2}
+      RequiredState: 1
+      Comparison: 4
+      TargetValue: 0
+    - Definition: {fileID: 11400000, guid: fa23076d79017ed4095b37f6d7fbd787, type: 2}
+      RequiredState: 0
+      Comparison: 4
+      TargetValue: 80
+    ToActivate:
+    - {fileID: 1160196628}
     ToDeactivate: []
 --- !u!1001 &225319654
 PrefabInstance:
@@ -6348,6 +6367,10 @@ PrefabInstance:
       propertyPath: targetObject
       value: 
       objectReference: {fileID: 1915912870}
+    - target: {fileID: 1820207241689029975, guid: 2cd72243b6de4404bb2a01baa6971026, type: 3}
+      propertyPath: waitForCompletion
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 3568554982972697914, guid: 2cd72243b6de4404bb2a01baa6971026, type: 3}
       propertyPath: m_Name
       value: _SceneReadyCoordinator(MiniGame)
@@ -7193,12 +7216,12 @@ GameObject:
   - component: {fileID: 751157116}
   - component: {fileID: 751157118}
   m_Layer: 0
-  m_Name: sister
+  m_Name: Sister_Caught
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!212 &751157116
 SpriteRenderer:
   m_ObjectHideFlags: 0
@@ -7243,10 +7266,10 @@ SpriteRenderer:
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
   m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
+  m_SortingLayerID: 830669893
+  m_SortingLayer: 4
   m_SortingOrder: 0
-  m_Sprite: {fileID: 21300000, guid: adb1fe84f7b27a64099c595a3e6616c2, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 0ed07fe4de449314698e96031bcfde62, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -7266,8 +7289,8 @@ Transform:
   m_GameObject: {fileID: 751157115}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -0.0275, y: -0.0491, z: 0}
-  m_LocalScale: {x: 0.9439709, y: 0.9439709, z: 0.9439709}
+  m_LocalPosition: {x: 0.82, y: -0.0491, z: 0}
+  m_LocalScale: {x: 0.49841663, y: 0.49841663, z: 0.49841663}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -7284,14 +7307,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 119b4b16ea27d4a43af49ccba3b3de2a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpriteActor
-  actorID: GG
+  actorID: sister
   targetRenderer: {fileID: 751157116}
   targetImage: {fileID: 0}
   spriteList:
-  - name: warnning
-    sprite: {fileID: 21300000, guid: b8f5862086374c1458b6f9e3efe8fb4b, type: 3}
-  - name: sleep
-    sprite: {fileID: 21300000, guid: ae97b1aa467f1c14e842113d4634fff4, type: 3}
+  - name: Null
+    sprite: {fileID: 0}
+  - name: Caught
+    sprite: {fileID: 21300000, guid: 0ed07fe4de449314698e96031bcfde62, type: 3}
 --- !u!1 &757070022
 GameObject:
   m_ObjectHideFlags: 0
@@ -11378,12 +11401,12 @@ MonoBehaviour:
         m_PersistentCalls:
           m_Calls: []
   canTriggerLooking: 1
-  lookingIncrease: 8
+  lookingIncrease: 11
   warningSeconds: 2
   idleSeconds: 5.5
   lookingGraceSeconds: 1
   warningCooldownSeconds: 1
-  forcedLookingCountdown: 2
+  forcedLookingCountdown: 3
   stages:
   - stageName: "\u653E\u9B06"
     threshold: 0
@@ -11399,16 +11422,16 @@ MonoBehaviour:
     normalIncreaseChance: 0.4
     normalIncrease: 2
     warningChance: 0.4
-    lookingChance: 0.35
+    lookingChance: 0.4
     onEntered:
       m_PersistentCalls:
         m_Calls: []
   - stageName: "\u9AD8\u5EA6\u8B66\u89BA"
     threshold: 50
-    normalIncreaseChance: 0.6
+    normalIncreaseChance: 0.5
     normalIncrease: 2
     warningChance: 0.4
-    lookingChance: 0.45
+    lookingChance: 0.48
     onEntered:
       m_PersistentCalls:
         m_Calls: []
@@ -12063,13 +12086,8 @@ Transform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1160196628 stripped
 GameObject:
-  m_CorrespondingSourceObject: {fileID: 7809180963756628023, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-  m_PrefabInstance: {fileID: 7805962265016499034}
-  m_PrefabAsset: {fileID: 0}
---- !u!224 &1160196629 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-  m_PrefabInstance: {fileID: 7805962265016499034}
+  m_CorrespondingSourceObject: {fileID: 9032071731677630186, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+  m_PrefabInstance: {fileID: 7496158893867688958}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &1162305370
 GameObject:
@@ -14399,6 +14417,17 @@ MonoBehaviour:
   facialMode: 0
   spineController: {fileID: 0}
   parts: []
+--- !u!114 &1371815124 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1820207241689029975, guid: 2cd72243b6de4404bb2a01baa6971026, type: 3}
+  m_PrefabInstance: {fileID: 697836368}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7dd9715757d1ab4194721c1ed557e21, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Task_RunPlaymakerFSM
 --- !u!1 &1379027964
 GameObject:
   m_ObjectHideFlags: 0
@@ -14757,7 +14786,6 @@ RectTransform:
   m_Children:
   - {fileID: 2127907194}
   - {fileID: 1457493939}
-  - {fileID: 1160196629}
   - {fileID: 1323234637}
   - {fileID: 37286447}
   - {fileID: 1036459924}
@@ -18249,77 +18277,6 @@ MonoBehaviour:
         - visible
         paramDataPos: 00000000
         paramByteDataSize: 00000000
-    - name: "Queue\uFF1APlayStory"
-      description: 
-      colorIndex: 0
-      position:
-        serializedVersion: 2
-        x: 593
-        y: 465
-        width: 136.87
-        height: 32
-      isBreakpoint: 0
-      isSequence: 0
-      hideUnused: 0
-      transitions:
-      - fsmEvent:
-          name: FINISHED
-          isSystemEvent: 1
-          isGlobal: 0
-        toState: "Queue\uFF1AFlagFirstPass=true"
-        linkStyle: 0
-        linkConstraint: 0
-        linkTarget: 0
-        colorIndex: 0
-      actionData:
-        actionNames:
-        - MyGame.Actions.QueuePlayStory
-        customNames:
-        - 
-        actionEnabled: 01
-        actionIsOpen: 01
-        actionStartIndex: 00000000
-        actionHashCodes: a4345405
-        unityObjectParams: []
-        fsmGameObjectParams: []
-        fsmOwnerDefaultParams: []
-        animationCurveParams: []
-        functionCallParams: []
-        fsmTemplateControlParams: []
-        fsmEventTargetParams: []
-        fsmPropertyParams: []
-        layoutOptionParams: []
-        fsmStringParams:
-        - useVariable: 0
-          name: 
-          tooltip: 
-          showInInspector: 0
-          networkSync: 0
-          value: Bath/AfterPeep
-        fsmObjectParams: []
-        fsmVarParams: []
-        fsmArrayParams: []
-        fsmEnumParams: []
-        fsmFloatParams: []
-        fsmIntParams: []
-        fsmBoolParams: []
-        fsmVector2Params: []
-        fsmVector3Params: []
-        fsmColorParams: []
-        fsmRectParams: []
-        fsmQuaternionParams: []
-        stringParams: []
-        byteData: 02000000
-        arrayParamSizes: 
-        arrayParamTypes: []
-        customTypeSizes: 
-        customTypeNames: []
-        paramDataType: 1200000007000000
-        paramName:
-        - title
-        - mode
-        paramDataPos: 0000000000000000
-        paramByteDataSize: 0000000004000000
     events:
     - name: EVENT_MANUAL_RETREAT
       isSystemEvent: 0
@@ -20712,7 +20669,19 @@ MonoBehaviour:
   useUnscaledTime: 1
   onReachedMax:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1204007418}
+        m_TargetAssemblyTypeName: StoryBridge, Assembly-CSharp
+        m_MethodName: PlayConversation
+        m_Mode: 5
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: PeepBath/Caught
+          m_BoolArgument: 0
+        m_CallState: 2
   fillColor: {r: 0, g: 0, b: 0, a: 1}
 --- !u!225 &1729207150
 CanvasGroup:
@@ -23129,7 +23098,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d9230079c230fac49bf486f8e88b904f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProgressAccumulatorBridge
-  threshold: 5
+  threshold: 6
   keepRemainder: 0
   onThresholdReached:
     m_PersistentCalls:
@@ -25319,8 +25288,8 @@ MonoBehaviour:
       colorIndex: 0
       position:
         serializedVersion: 2
-        x: 93
-        y: 102
+        x: 107
+        y: 113
         width: 100
         height: 48
       isBreakpoint: 0
@@ -25416,8 +25385,8 @@ MonoBehaviour:
       colorIndex: 0
       position:
         serializedVersion: 2
-        x: 50.125
-        y: 703.27344
+        x: 66.125
+        y: 735.27344
         width: 208.78
         height: 32
       isBreakpoint: 0
@@ -25554,8 +25523,8 @@ MonoBehaviour:
       colorIndex: 0
       position:
         serializedVersion: 2
-        x: 82
-        y: 257
+        x: 106
+        y: 247
         width: 100
         height: 32
       isBreakpoint: 0
@@ -25566,7 +25535,7 @@ MonoBehaviour:
           name: FINISHED
           isSystemEvent: 1
           isGlobal: 0
-        toState: wait
+        toState: CompleteSceneReadyTask
         linkStyle: 0
         linkConstraint: 0
         linkTarget: 0
@@ -25574,12 +25543,14 @@ MonoBehaviour:
       actionData:
         actionNames:
         - SetAwakeAction
+        - SetSpriteActor
         customNames:
         - 
-        actionEnabled: 01
-        actionIsOpen: 01
-        actionStartIndex: 00000000
-        actionHashCodes: 20e88a02
+        - 
+        actionEnabled: 0101
+        actionIsOpen: 0101
+        actionStartIndex: 0000000002000000
+        actionHashCodes: 20e88a02a4b08a01
         unityObjectParams: []
         fsmGameObjectParams: []
         fsmOwnerDefaultParams: []
@@ -25596,6 +25567,18 @@ MonoBehaviour:
           showInInspector: 0
           networkSync: 0
           value: sister
+        - useVariable: 0
+          name: 
+          tooltip: 
+          showInInspector: 0
+          networkSync: 0
+          value: sister
+        - useVariable: 0
+          name: 
+          tooltip: 
+          showInInspector: 0
+          networkSync: 0
+          value: Null
         fsmObjectParams: []
         fsmVarParams: []
         fsmArrayParams: []
@@ -25620,19 +25603,21 @@ MonoBehaviour:
         arrayParamTypes: []
         customTypeSizes: 
         customTypeNames: []
-        paramDataType: 120000000f000000
+        paramDataType: 120000000f0000001200000012000000
         paramName:
         - heroineID
         - value
-        paramDataPos: 0000000000000000
-        paramByteDataSize: 0000000000000000
+        - actorID
+        - spriteName
+        paramDataPos: 00000000000000000100000002000000
+        paramByteDataSize: 00000000000000000000000000000000
     - name: story play
       description: 
       colorIndex: 0
       position:
         serializedVersion: 2
-        x: 85
-        y: 413
+        x: 102
+        y: 472
         width: 100
         height: 32
       isBreakpoint: 0
@@ -25702,8 +25687,8 @@ MonoBehaviour:
       colorIndex: 0
       position:
         serializedVersion: 2
-        x: 88
-        y: 341
+        x: 105
+        y: 400
         width: 100
         height: 32
       isBreakpoint: 0
@@ -25775,8 +25760,8 @@ MonoBehaviour:
       colorIndex: 0
       position:
         serializedVersion: 2
-        x: 62
-        y: 184
+        x: 76
+        y: 195
         width: 161.64
         height: 32
       isBreakpoint: 0
@@ -25848,8 +25833,8 @@ MonoBehaviour:
       colorIndex: 0
       position:
         serializedVersion: 2
-        x: 76
-        y: 497
+        x: 92
+        y: 529
         width: 129.20999
         height: 32
       isBreakpoint: 0
@@ -25934,8 +25919,8 @@ MonoBehaviour:
       colorIndex: 0
       position:
         serializedVersion: 2
-        x: 83
-        y: 591
+        x: 99
+        y: 623
         width: 115.94
         height: 32
       isBreakpoint: 0
@@ -26000,6 +25985,77 @@ MonoBehaviour:
         - heroineID
         paramDataPos: 0000000000000000
         paramByteDataSize: 0400000000000000
+    - name: CompleteSceneReadyTask
+      description: "Coordinator\u7E7C\u7E8C"
+      colorIndex: 0
+      position:
+        serializedVersion: 2
+        x: 61
+        y: 311
+        width: 185.74
+        height: 32
+      isBreakpoint: 0
+      isSequence: 0
+      hideUnused: 0
+      transitions:
+      - fsmEvent:
+          name: FINISHED
+          isSystemEvent: 1
+          isGlobal: 0
+        toState: wait
+        linkStyle: 0
+        linkConstraint: 0
+        linkTarget: 0
+        colorIndex: 0
+      actionData:
+        actionNames:
+        - MyGame.Actions.CompleteSceneReadyTask
+        customNames:
+        - 
+        actionEnabled: 01
+        actionIsOpen: 01
+        actionStartIndex: 00000000
+        actionHashCodes: 1cdb2302
+        unityObjectParams: []
+        fsmGameObjectParams: []
+        fsmOwnerDefaultParams: []
+        animationCurveParams: []
+        functionCallParams: []
+        fsmTemplateControlParams: []
+        fsmEventTargetParams: []
+        fsmPropertyParams: []
+        layoutOptionParams: []
+        fsmStringParams: []
+        fsmObjectParams:
+        - useVariable: 0
+          name: 
+          tooltip: 
+          showInInspector: 0
+          networkSync: 0
+          typeName: Task_RunPlaymakerFSM
+          value: {fileID: 1371815124}
+        fsmVarParams: []
+        fsmArrayParams: []
+        fsmEnumParams: []
+        fsmFloatParams: []
+        fsmIntParams: []
+        fsmBoolParams: []
+        fsmVector2Params: []
+        fsmVector3Params: []
+        fsmColorParams: []
+        fsmRectParams: []
+        fsmQuaternionParams: []
+        stringParams: []
+        byteData: 
+        arrayParamSizes: 
+        arrayParamTypes: []
+        customTypeSizes: 
+        customTypeNames: []
+        paramDataType: 18000000
+        paramName:
+        - targetTask
+        paramDataPos: 00000000
+        paramByteDataSize: 00000000
     events:
     - name: FINISHED
       isSystemEvent: 1
@@ -26609,7 +26665,7 @@ MonoBehaviour:
           m_Arguments:
             m_ObjectArgument: {fileID: 0}
             m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-            m_IntArgument: 1
+            m_IntArgument: 2
             m_FloatArgument: 0
             m_StringArgument: 
             m_BoolArgument: 0
@@ -26646,7 +26702,7 @@ MonoBehaviour:
           m_Arguments:
             m_ObjectArgument: {fileID: 0}
             m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-            m_IntArgument: 2
+            m_IntArgument: 3
             m_FloatArgument: 0
             m_StringArgument: 
             m_BoolArgument: 0
@@ -26660,7 +26716,7 @@ MonoBehaviour:
             m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
             m_IntArgument: 0
             m_FloatArgument: 0
-            m_StringArgument: 3,4,5
+            m_StringArgument: 2,3,5
             m_BoolArgument: 0
           m_CallState: 2
     onFloatEventTriggered:
@@ -27797,7 +27853,7 @@ MonoBehaviour:
         callConditions: []
       ConditionalOnEnter: []
     - StateName: "\u8B66\u6025\u95DC\u9580"
-      StateFlag: {fileID: 0}
+      StateFlag: {fileID: 11400000, guid: e4b4b0218a535704f9bfe78e41bf81e4, type: 2}
       OnEnter:
         m_PersistentCalls:
           m_Calls:
@@ -28196,6 +28252,122 @@ MonoBehaviour:
               m_BoolArgument: 0
             m_CallState: 2
         callConditions:
+        - Enabled: 0
+          Flag: {fileID: 0}
+          Invert: 0
+        - Enabled: 0
+          Flag: {fileID: 0}
+          Invert: 0
+      OnExit:
+        m_PersistentCalls:
+          m_Calls: []
+        callConditions: []
+      ConditionalOnEnter: []
+    - StateName: "\u767C\u73FE"
+      StateFlag: {fileID: 0}
+      OnEnter:
+        m_PersistentCalls:
+          m_Calls:
+          - m_Target: {fileID: 1144469167}
+            m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
+            m_MethodName: SetActive
+            m_Mode: 6
+            m_Arguments:
+              m_ObjectArgument: {fileID: 0}
+              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+              m_IntArgument: 0
+              m_FloatArgument: 0
+              m_StringArgument: 
+              m_BoolArgument: 0
+            m_CallState: 2
+          - m_Target: {fileID: 1756748358}
+            m_TargetAssemblyTypeName: SpritePositionBridge, Assembly-CSharp
+            m_MethodName: MoveTo
+            m_Mode: 5
+            m_Arguments:
+              m_ObjectArgument: {fileID: 0}
+              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+              m_IntArgument: 0
+              m_FloatArgument: 0
+              m_StringArgument: Open
+              m_BoolArgument: 0
+            m_CallState: 2
+          - m_Target: {fileID: 751157118}
+            m_TargetAssemblyTypeName: SpriteActor, Assembly-CSharp
+            m_MethodName: ChangeSprite
+            m_Mode: 5
+            m_Arguments:
+              m_ObjectArgument: {fileID: 0}
+              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+              m_IntArgument: 0
+              m_FloatArgument: 0
+              m_StringArgument: Caught
+              m_BoolArgument: 0
+            m_CallState: 2
+          - m_Target: {fileID: 875724169}
+            m_TargetAssemblyTypeName: InsertCGActor, Assembly-CSharp
+            m_MethodName: Pause
+            m_Mode: 1
+            m_Arguments:
+              m_ObjectArgument: {fileID: 0}
+              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+              m_IntArgument: 0
+              m_FloatArgument: 0
+              m_StringArgument: 
+              m_BoolArgument: 0
+            m_CallState: 2
+          - m_Target: {fileID: 200591385}
+            m_TargetAssemblyTypeName: SceneTimerController, Assembly-CSharp
+            m_MethodName: PauseTimer
+            m_Mode: 1
+            m_Arguments:
+              m_ObjectArgument: {fileID: 0}
+              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+              m_IntArgument: 0
+              m_FloatArgument: 0
+              m_StringArgument: PeepLoop
+              m_BoolArgument: 0
+            m_CallState: 2
+          - m_Target: {fileID: 37890380}
+            m_TargetAssemblyTypeName: SpineListBridge, Assembly-CSharp
+            m_MethodName: PauseList
+            m_Mode: 1
+            m_Arguments:
+              m_ObjectArgument: {fileID: 0}
+              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+              m_IntArgument: 0
+              m_FloatArgument: 0
+              m_StringArgument: Slang
+              m_BoolArgument: 1
+            m_CallState: 2
+          - m_Target: {fileID: 1125392753}
+            m_TargetAssemblyTypeName: WoodenManBehaviour, Assembly-CSharp
+            m_MethodName: Pause
+            m_Mode: 1
+            m_Arguments:
+              m_ObjectArgument: {fileID: 0}
+              m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+              m_IntArgument: 0
+              m_FloatArgument: 0
+              m_StringArgument: 
+              m_BoolArgument: 1
+            m_CallState: 2
+        callConditions:
+        - Enabled: 0
+          Flag: {fileID: 0}
+          Invert: 0
+        - Enabled: 0
+          Flag: {fileID: 0}
+          Invert: 0
+        - Enabled: 0
+          Flag: {fileID: 0}
+          Invert: 0
+        - Enabled: 0
+          Flag: {fileID: 0}
+          Invert: 0
+        - Enabled: 0
+          Flag: {fileID: 0}
+          Invert: 0
         - Enabled: 0
           Flag: {fileID: 0}
           Invert: 0
@@ -33583,6 +33755,26 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: -394.365
       objectReference: {fileID: 0}
+    - target: {fileID: 2898547913188346970, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Mode
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 2898547913188346970, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
+      value: 
+      objectReference: {fileID: 1204007418}
+    - target: {fileID: 2898547913188346970, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
+      value: PlayConversation
+      objectReference: {fileID: 0}
+    - target: {fileID: 2898547913188346970, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
+      value: StoryBridge, Assembly-CSharp
+      objectReference: {fileID: 0}
+    - target: {fileID: 2898547913188346970, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
+      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Arguments.m_StringArgument
+      value: PeepBath/AskLeave
+      objectReference: {fileID: 0}
     - target: {fileID: 3278809890691657253, guid: 1b05c314449679144bcc6b14358301b5, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0
@@ -34511,115 +34703,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!1001 &7805962265016499034
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1424981076}
-    m_Modifications:
-    - target: {fileID: 4124769684903975559, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
-      value: 
-      objectReference: {fileID: 1579344295}
-    - target: {fileID: 4124769684903975559, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
-      value: Trigger
-      objectReference: {fileID: 0}
-    - target: {fileID: 7809180963756628023, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_Name
-      value: Back_Button
-      objectReference: {fileID: 0}
-    - target: {fileID: 7809180963756628023, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_Pivot.x
-      value: 0.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_Pivot.y
-      value: 0.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_AnchorMax.x
-      value: 0.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_AnchorMax.y
-      value: 0.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_AnchorMin.x
-      value: 0.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_AnchorMin.y
-      value: 0.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 147.26
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_SizeDelta.y
-      value: 123.67
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: 922
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: 425
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 9017483821131271831, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 93b6af3cd2169af4d9ea84e723f44803, type: 3}
 --- !u!1001 &7810523609211930026
 PrefabInstance:
   m_ObjectHideFlags: 0
