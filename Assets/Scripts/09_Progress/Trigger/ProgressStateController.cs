@@ -34,6 +34,9 @@ public class ProgressStateController : MonoBehaviour
     public class ObjectState
     {
         public string StateName = "新狀態";
+        [Tooltip("取消勾選時，保留設定但不判定或套用此狀態；不會還原先前已套用的物件狀態。")]
+        public bool IsEnabled = true;
+
         [Tooltip("當多個狀態同時符合時，優先級高 (數字大) 的會勝出")]
         public int Priority = 0;
 
@@ -103,6 +106,7 @@ public class ProgressStateController : MonoBehaviour
 
     private bool IsStateMet(ObjectState state)
     {
+        if (!state.IsEnabled) return false;
         if (state.Conditions.Count == 0) return true;
 
         foreach (var cond in state.Conditions)

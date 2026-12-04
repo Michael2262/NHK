@@ -63,7 +63,8 @@ public class ProgressStateEditorWindow : EditorWindow
 
             if (_selectedStateIndex == i) GUI.backgroundColor = Color.cyan;
 
-            if (GUILayout.Button($"{i}: {state.StateName} (P:{state.Priority})", GUILayout.Height(30)))
+            string disabledLabel = state.IsEnabled ? "" : " [停用]";
+            if (GUILayout.Button($"{i}: {state.StateName} (P:{state.Priority}){disabledLabel}", GUILayout.Height(30)))
                 _selectedStateIndex = i;
 
             GUI.backgroundColor = originalColor;
@@ -83,6 +84,7 @@ public class ProgressStateEditorWindow : EditorWindow
 
             EditorGUILayout.LabelField("詳細編輯", EditorStyles.boldLabel);
             EditorGUILayout.PropertyField(currentProp.FindPropertyRelative("StateName"));
+            EditorGUILayout.PropertyField(currentProp.FindPropertyRelative("IsEnabled"), new GUIContent("啟用", "取消勾選時保留設定，但不判定或套用此狀態；不會還原先前已套用的物件狀態。"));
             EditorGUILayout.PropertyField(currentProp.FindPropertyRelative("Priority"));
             EditorGUILayout.PropertyField(currentProp.FindPropertyRelative("Logic"));
 

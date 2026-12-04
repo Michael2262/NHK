@@ -31,6 +31,7 @@ public class ShootButtonGroup : MonoBehaviour
     [Header("滿值閃爍（Button 使用 Color Tint）")]
     [SerializeField] private Color flashColorA = new Color(156f / 255f, 253f / 255f, 1f, 1f);
     [SerializeField] private Color flashColorB = Color.white;
+    [Tooltip("主按鈕每秒閃爍次數；清單每個選項閃一次後換下一個，每項時間為 1 / 此數值秒。")]
     [Min(0.1f)] [SerializeField] private float flashFrequency = 4f;
     [Tooltip("從滿值且按鈕顯示完成開始計時；點擊後延續同一份時間。不受 Time Scale 影響。")]
     [Min(0.01f)] [SerializeField] private float flashDuration = 2f;
@@ -64,6 +65,7 @@ public class ShootButtonGroup : MonoBehaviour
     private bool configured, visible, fading, dismissed, countdownVisible = true;
     private bool flashApplied, rootWarning;
     private float visibility, fadeStart, fadeElapsed, fadeDuration, flashElapsed;
+    private float optionFlashStartedAt;
     private Color normalTextColor;
     private ColorBlock originalColors;
     private bool optionsConfigured;
@@ -426,6 +428,7 @@ public class ShootButtonGroup : MonoBehaviour
         bool shown = IsMenuOpen && visible && isActiveAndEnabled && IsFull && currentGroup != null
             && optionsConfigured && optionsCanvasGroup != null && optionsContent != null;
         bool canSelect = shown && !fading && !model.IsExpired;
+        bool restartFlashing = shown != optionsShown;
         if (optionsCanvasGroup != null)
         {
             optionsCanvasGroup.alpha = shown ? 1f : 0f;
@@ -453,7 +456,9 @@ public class ShootButtonGroup : MonoBehaviour
             for (int i = 0; i < bindings.Count; i++)
             {
                 var binding = bindings[i];
-                binding.option = i < choices.Count ? choices[i] : null;
+                var nextOption = i < choices.Count ? choices[i] : null;
+                if (!ReferenceEquals(binding.option, nextOption)) restartFlashing = true;
+                binding.option = nextOption;
                 if (binding.option == null) { binding.view.Hide(); continue; }
                 binding.view.transform.SetAsLastSibling();
                 bool ng = IsNg(binding.option);
@@ -462,15 +467,24 @@ public class ShootButtonGroup : MonoBehaviour
             }
             if (shown) LayoutRebuilder.MarkLayoutForRebuild(optionsContent);
         }
-        // 暫停本地選項背景閃爍，保留原碼供日後恢復；主按鈕閃爍不受影響。
-        // Color tint = Color.Lerp(flashColorA, flashColorB,
-        //     0.5f - 0.5f * Mathf.Cos(flashElapsed * Mathf.Max(0.1f, flashFrequency) * Mathf.PI * 2f));
+        // 開啟或選項清單變更時從第一項開始；一般數值與語言刷新不重啟動畫。
+        if (restartFlashing) optionFlashStartedAt = Time.unscaledTime;
+        int count = 0;
+        foreach (var binding in bindings)
+            if (binding.view != null && binding.option != null && binding.view.isActiveAndEnabled) count++;
+        float cycle = Mathf.Max(0f, Time.unscaledTime - optionFlashStartedAt) * Mathf.Max(0.1f, flashFrequency);
+        int activeIndex = count > 0 ? Mathf.FloorToInt(cycle % count) : -1;
+        float progress = cycle - Mathf.Floor(cycle);
+        Color tint = Color.Lerp(flashColorA, flashColorB, 0.5f - 0.5f * Mathf.Cos(progress * Mathf.PI * 2f));
+        int visibleIndex = 0;
         foreach (var binding in bindings)
         {
             if (binding.view == null) { optionsDirty = true; continue; }
-            // if (canSelect && binding.option != null) binding.view.SetBackgroundFlash(tint);
-            // else binding.view.StopBackgroundFlash();
-            binding.view.StopBackgroundFlash();
+            bool participates = binding.option != null && binding.view.isActiveAndEnabled;
+            // 同時只有輪到的選項閃爍，其餘立即恢復背景色；隱藏選項不占輪次。
+            if (canSelect && participates && visibleIndex == activeIndex) binding.view.SetBackgroundFlash(tint);
+            else binding.view.StopBackgroundFlash();
+            if (participates) visibleIndex++;
         }
     }
 
