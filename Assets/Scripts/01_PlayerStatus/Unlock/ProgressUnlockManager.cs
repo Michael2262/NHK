@@ -53,7 +53,7 @@ public class ProgressUnlockManager
     private readonly Dictionary<string, Action<float>> _heroineAwakeHandlers
         = new Dictionary<string, Action<float>>();
 
-    // 主角的 handler，目前監聽房間髒亂變化
+    // 主角整數數值共用的 handler
     private Action<int> _protagonistHandler;
 
     // RefreshAllRules (讀檔 / 新遊戲) 期間不發公告，避免載入時整批已達成規則同時彈 Alert
@@ -226,7 +226,7 @@ public class ProgressUnlockManager
             _heroineAwakeHandlers[id] = awakeHandler;
         }
 
-        // ── 主角：房間髒亂 ──
+        // ── 主角：RoomMessLevel / Semen ──
         if ((_protagonistRules.Count > 0 || _protagonistMirrors.Count > 0) && _protagonist != null)
         {
             _protagonistHandler = (_) =>
@@ -236,6 +236,7 @@ public class ProgressUnlockManager
             };
 
             _protagonist.OnRoomMessLevelChanged += _protagonistHandler;
+            _protagonist.OnSemenChanged += _protagonistHandler;
         }
 
         if (_time != null && (_timeRules.Count > 0 || _timeMirrors.Count > 0))
@@ -273,6 +274,7 @@ public class ProgressUnlockManager
         if (_protagonistHandler != null && _protagonist != null)
         {
             _protagonist.OnRoomMessLevelChanged -= _protagonistHandler;
+            _protagonist.OnSemenChanged -= _protagonistHandler;
         }
         _protagonistHandler = null;
 

@@ -17,7 +17,7 @@ public class ProgressUnlockConfig : ScriptableObject
     [Header("數值映射 (Sync / 鏡像)")]
     [Tooltip(
         "把某個數值忠實同步到 Progress Value 變數 (數值一變就跟著變)。\n" +
-        "女主角數值需填 heroineID；RoomMessLevel 與 DayIndex（天數）留空。\n" +
+        "女主角數值需填 heroineID；RoomMessLevel、Semen 與 DayIndex（天數）留空。\n" +
         "與門檻規則不同：這裡不判斷大小，只是讓 Value 永遠等於來源的當下值。"
     )]
     public List<StatMirror> mirrors = new List<StatMirror>();

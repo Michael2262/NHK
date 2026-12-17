@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using PixelCrushers;
 
-/// <summary>顯示大廳資源與時間；技能點與貼紙總數由 ProtagonistUI 顯示，各面板共用預覽佇列。</summary>
+/// <summary>顯示大廳資源、技能點與時間，各面板共用預覽佇列。</summary>
 public class LobbyUI_V2 : MonoBehaviour
 {
     // 體力條顯示設定：Max 25 對應 80；Max 100 對應 176，之後不再伸長。
@@ -28,13 +28,20 @@ public class LobbyUI_V2 : MonoBehaviour
 
     [Header("主角數值（只顯示值；欄位可留空）")]
     [SerializeField] private TextMeshProUGUI textMoney;
+    [SerializeField] private TextMeshProUGUI textSkillPoints;
     [SerializeField] private TextMeshProUGUI textStamina;
     [SerializeField] private TextMeshProUGUI textShootTimes;
     [SerializeField] private TextMeshProUGUI textLust;
     [Header("數值變動預覽（依序播放；欄位可留空）")]
     [SerializeField] private TextMeshProUGUI textMoneyPreview;
+    [SerializeField] private TextMeshProUGUI textSkillPointsPreview;
     [SerializeField] private TextMeshProUGUI textLustPreview;
     [SerializeField] private TextMeshProUGUI textShootTimesPreview;
+
+    [Header("飄字音效")]
+    [InspectorName("飄字音效 ID")]
+    [Tooltip("填入 AudioManager 的 Key，增加與減少共用。留空不播放。")]
+    [SerializeField] private string previewSoundKey = "";
 
     [Header("體力條（欄位可留空）")]
     [Tooltip("體力條外框。請將水平錨點固定於左側、Pivot X 設為 0，避免 Layout Group 控制寬度。")]
@@ -46,7 +53,7 @@ public class LobbyUI_V2 : MonoBehaviour
     private ProtagonistStatusModel _protagonistModel;
     private TimeSystemModel _timeModel;
     // 快取最近收到的 Model 值，與尚在佇列中的畫面值分開，避免重複計算差值。
-    private int _cachedMoney, _cachedLust, _cachedShootTimes, _cachedShootTimesMax;
+    private int _cachedMoney, _cachedSkillPoints, _cachedLust, _cachedShootTimes, _cachedShootTimesMax;
     private int _cachedStamina, _cachedStaminaMax;
     private bool _staminaBarInitialized;
     private float _staminaStartWidth;
@@ -131,10 +138,12 @@ public class LobbyUI_V2 : MonoBehaviour
     {
         var p = _protagonistModel;
         SetText(textMoney, p != null ? $"{p.Money}G" : "—");
+        SetText(textSkillPoints, p?.SkillPoints.ToString() ?? "—");
         SetResourceText(textStamina, p?.Stamina, p?.StaminaMax);
         SetResourceText(textShootTimes, p?.ShootTimes, p?.ShootTimesMax);
         SetText(textLust, p != null ? $"{p.Lust}%" : "—");
         _cachedMoney = p?.Money ?? 0;
+        _cachedSkillPoints = p?.SkillPoints ?? 0;
         _cachedLust = p?.Lust ?? 0;
         _cachedShootTimes = p?.ShootTimes ?? 0;
         _cachedShootTimesMax = p?.ShootTimesMax ?? 0;
@@ -149,15 +158,18 @@ public class LobbyUI_V2 : MonoBehaviour
         if (p == null) return;
 
         // 捕捉本次數值；播放回呼不可再讀 Model，否則連續變動會直接跳到最後一筆。
-        int money = p.Money, lust = p.Lust, shoot = p.ShootTimes, shootMax = p.ShootTimesMax;
+        int money = p.Money, skillPoints = p.SkillPoints, lust = p.Lust;
+        int shoot = p.ShootTimes, shootMax = p.ShootTimesMax;
         int stamina = p.Stamina, staminaMax = p.StaminaMax;
         long moneyDelta = (long)money - _cachedMoney;
+        long skillPointsDelta = (long)skillPoints - _cachedSkillPoints;
         long lustDelta = (long)lust - _cachedLust;
         long shootDelta = (long)shoot - _cachedShootTimes;
         bool shootChanged = shoot != _cachedShootTimes || shootMax != _cachedShootTimesMax;
         bool staminaChanged = stamina != _cachedStamina || staminaMax != _cachedStaminaMax;
 
         _cachedMoney = money;
+        _cachedSkillPoints = skillPoints;
         _cachedLust = lust;
         _cachedShootTimes = shoot;
         _cachedShootTimesMax = shootMax;
@@ -167,6 +179,9 @@ public class LobbyUI_V2 : MonoBehaviour
         if (moneyDelta != 0)
             QueuePreview(StatusPreviewSequencer.OrderMoney, textMoneyPreview, moneyDelta,
                 () => SetText(textMoney, $"{money}G"));
+        if (skillPointsDelta != 0 && (textSkillPoints != null || textSkillPointsPreview != null))
+            QueuePreview(StatusPreviewSequencer.OrderSkillPoints, textSkillPointsPreview, skillPointsDelta,
+                () => SetText(textSkillPoints, skillPoints.ToString()));
         if (lustDelta != 0)
             QueuePreview(StatusPreviewSequencer.OrderLust, textLustPreview, lustDelta,
                 () => SetText(textLust, $"{lust}%"));
@@ -184,14 +199,20 @@ public class LobbyUI_V2 : MonoBehaviour
 
     private void QueuePreview(int order, TextMeshProUGUI preview, long delta, Action applyValue)
     {
+        // 大廳只用箭頭區分增減，讓播放器保留文字元件的系統藍。
         StatusPreviewSequencer.Instance.EnqueueText(order, preview,
-            StatusPreviewSequencer.GetNumericPreviewText(delta), applyValue, this);
+            StatusPreviewSequencer.GetNumericPreviewText(delta), () =>
+            {
+                applyValue?.Invoke();
+                if (preview != null && delta != 0) preview.color = UIColorPalette.Blue;
+            }, this, soundKey: previewSoundKey);
     }
 
     private void CancelPreviews()
     {
         StatusPreviewSequencer.CancelOwnerIfExists(this);
         HidePreview(textMoneyPreview);
+        HidePreview(textSkillPointsPreview);
         HidePreview(textLustPreview);
         HidePreview(textShootTimesPreview);
     }

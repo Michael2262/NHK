@@ -45,7 +45,7 @@ public enum ComparisonOp
 /// <summary>
 /// 解鎖條件要檢查的數值類型。
 /// Libido / Trust / HCount / Affinity / Mood / Awake 屬於女主角，需搭配 heroineID；
-/// RoomMessLevel 屬於主角，DayIndex 屬於時間系統，兩者都不需要 heroineID。
+/// RoomMessLevel / Semen 屬於主角，DayIndex 屬於時間系統，皆不需要 heroineID。
 /// </summary>
 public enum UnlockStatType
 {
@@ -59,7 +59,8 @@ public enum UnlockStatType
     [InspectorName("DayIndex（天數 / Day X）")]
     DayIndex = 11,
     [InspectorName("Awake（無條件捨去小數）")]
-    Awake = 12
+    Awake = 12,
+    Semen = 13
 }
 
 /// <summary>
@@ -72,7 +73,7 @@ public class UnlockStatCondition
     [Tooltip(
         "要檢查的數值。\n" +
         "Libido / Trust / HCount / Affinity / Mood / Awake 查 Rule 指定的女主角（Awake 無條件捨去小數）；\n" +
-        "RoomMessLevel 查主角，DayIndex 查目前遊戲天數（Day X）。"
+        "RoomMessLevel / Semen 查主角，DayIndex 查目前遊戲天數（Day X）。"
     )]
     public UnlockStatType stat = UnlockStatType.Libido;
 
@@ -114,7 +115,7 @@ public class UnlockStatCondition
 [Serializable]
 public class StatMirror
 {
-    [Tooltip("來源數值。女主角數值需搭配下方 heroineID；RoomMessLevel 與 DayIndex 忽略 heroineID。Awake 無條件捨去小數後同步。")]
+    [Tooltip("來源數值。女主角數值需搭配下方 heroineID；RoomMessLevel、Semen 與 DayIndex 忽略 heroineID。Awake 無條件捨去小數後同步。")]
     public UnlockStatType stat = UnlockStatType.Libido;
 
     [Tooltip("來源為女主角數值 (Libido / Trust / HCount / Affinity / Mood / Awake) 時必填；主角或時間數值留空。")]
@@ -136,7 +137,8 @@ public class StatMirror
 /// </summary>
 public static class ProgressUnlockUtility
 {
-    public static bool IsProtagonistStat(UnlockStatType stat) => stat == UnlockStatType.RoomMessLevel;
+    public static bool IsProtagonistStat(UnlockStatType stat)
+        => stat == UnlockStatType.RoomMessLevel || stat == UnlockStatType.Semen;
     public static bool IsTimeStat(UnlockStatType stat) => stat == UnlockStatType.DayIndex;
 
     /// <summary> 此數值類型是否屬於女主角 (HeroineStatusModel) </summary>
@@ -193,6 +195,10 @@ public static class ProgressUnlockUtility
             case UnlockStatType.RoomMessLevel:
                 if (protagonist == null) return false;
                 value = protagonist.RoomMessLevel;
+                return true;
+            case UnlockStatType.Semen:
+                if (protagonist == null) return false;
+                value = protagonist.Semen;
                 return true;
             case UnlockStatType.DayIndex:
                 if (time == null) return false;

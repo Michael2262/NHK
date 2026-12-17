@@ -23,18 +23,18 @@ public class StatusPreviewSequencer : MonoBehaviour
 {
     // ===== 優先序常數（數字越小越先播） =====
     public const int OrderMoney = 0;
-    public const int OrderLust = 1;
-    public const int OrderShootTimes = 2;
-    public const int OrderStamina = 3;
+    public const int OrderSkillPoints = 1;
+    public const int OrderLust = 2;
+    public const int OrderShootTimes = 3;
+    public const int OrderStamina = 4;
     // 保留舊呼叫端使用的常數。
     public const int OrderStress = 0;
     public const int OrderLifePower = 1;
     public const int OrderSociality = 2;
     public const int OrderDependency = 3;
-    // 主角四項之後、女主角之前；先 Room 再 Body。
-    public const int OrderRoomClean = 4;
-    public const int OrderBodyClean = 5;
-    public const int OrderSkillPoints = 6;
+    // 大廳五項之後、女主角之前；先 Room 再 Body。
+    public const int OrderRoomClean = 5;
+    public const int OrderBodyClean = 6;
     public const int OrderStickerCount = 7;
     public const int OrderHeroineTrust = 10;
     public const int OrderHeroineLibido = 11;
@@ -51,7 +51,7 @@ public class StatusPreviewSequencer : MonoBehaviour
     [SerializeField] private float fadeSeconds = 0.35f;
 
     [Header("=== 音效 ===")]
-    [Tooltip("每次飄字彈出時播放的音效 Key（對應 AudioManager）。留空則不播。")]
+    [Tooltip("貼紙等未指定音效的飄字使用此 AudioManager Key。留空則不播。")]
     [SerializeField] private string previewSoundKey = "preview";
 
     private struct Req
@@ -61,6 +61,8 @@ public class StatusPreviewSequencer : MonoBehaviour
         public TextMeshProUGUI floaty;   // 飄字目標
         public string floatyText;        // 要顯示的字；null = 不改字（純開關模式，保留原文字）
         public bool hasFloaty;           // 是否要播放飄字（false = 只跳本體）
+        public long delta;              // 每筆播放時才依增減上色，避免後續變動提前改色。
+        public string soundKey;         // null 沿用共用音效，空字串靜音。
         public object owner;            // 所屬面板；取消時不影響其他面板
         public long sequence;           // 同順位保留入列順序
         public float minimumSeconds;    // 條狀動畫完成前不播放下一步
@@ -107,7 +109,7 @@ public class StatusPreviewSequencer : MonoBehaviour
 
     /// <summary>
     /// 數字 delta 飄字（壓力 / 信任 / 性慾…）。delta == 0 視為無變動、直接忽略。
-    /// preview 為 null（例如被正/負顯示設定擋掉）時，仍會跳數字本體、只是不冒飄字。
+    /// preview 為 null 時，仍會跳數字本體、只是不冒飄字。
     /// </summary>
     /// <param name="order">優先序，越小越先播。</param>
     /// <param name="applyValue">在該筆播放時呼叫，用來更新數字本體（本體與飄字同時跳）。</param>
@@ -118,24 +120,32 @@ public class StatusPreviewSequencer : MonoBehaviour
         if (delta == 0) return;
         bool show = preview != null;
         string text = show ? (delta > 0 ? $"+{delta}" : delta.ToString()) : null;
-        EnqueueCore(order, applyValue, preview, text, show);
+        EnqueueCore(order, applyValue, preview, text, show, delta: delta);
     }
 
-    /// <summary>自訂文字飄字（例如情緒名稱 + ↑）。</summary>
-    public void EnqueueText(int order, TextMeshProUGUI floaty, string text, Action applyValue = null, object owner = null)
+    /// <summary>自訂文字飄字。未指定音效時沿用共用設定，傳入空字串則靜音。</summary>
+    public void EnqueueText(int order, TextMeshProUGUI floaty, string text, Action applyValue = null,
+        object owner = null, long delta = 0, string soundKey = null)
     {
         if (floaty == null || string.IsNullOrEmpty(text))
         {
             if (applyValue != null) EnqueueCore(order, applyValue, null, null, false, owner);
             return;
         }
-        EnqueueCore(order, applyValue, floaty, text, true, owner);
+        EnqueueCore(order, applyValue, floaty, text, true, owner, delta: delta, soundKey: soundKey);
     }
 
     /// <summary>純視覺更新入列，例如體力條；至少等指定秒數才開始下一步。</summary>
     public void EnqueueAction(int order, Action applyValue, object owner, float minimumSeconds = 0f)
     {
         if (applyValue != null) EnqueueCore(order, applyValue, null, null, false, owner, minimumSeconds);
+    }
+
+    /// <summary>實際飄字與滑鼠懸停預覽共用系統色票。</summary>
+    public static Color GetPreviewColor(long delta)
+    {
+        if (delta == 0) return Color.clear;
+        return delta > 0 ? UIColorPalette.Blue : UIColorPalette.Red;
     }
 
     /// <summary>箭頭表示方向，數字顯示實際變動量。</summary>
@@ -164,7 +174,7 @@ public class StatusPreviewSequencer : MonoBehaviour
     }
 
     private void EnqueueCore(int order, Action applyValue, TextMeshProUGUI floaty, string floatyText, bool hasFloaty,
-        object owner = null, float minimumSeconds = 0f)
+        object owner = null, float minimumSeconds = 0f, long delta = 0, string soundKey = null)
     {
         _pending.Add(new Req
         {
@@ -173,6 +183,8 @@ public class StatusPreviewSequencer : MonoBehaviour
             floaty = floaty,
             floatyText = floatyText,
             hasFloaty = hasFloaty,
+            delta = delta,
+            soundKey = soundKey ?? previewSoundKey,
             owner = owner,
             sequence = _nextSequence++,
             minimumSeconds = minimumSeconds
@@ -293,22 +305,24 @@ public class StatusPreviewSequencer : MonoBehaviour
     private void PlayStep(Req r)
     {
         r.applyValue?.Invoke();              // 本體（數字 / 標籤）在此刻跳
-        if (r.hasFloaty) PlayFloaty(r.floaty, r.floatyText, r.owner);
+        if (r.hasFloaty) PlayFloaty(r);
     }
 
     // floatyText 為 null = 不改字（純開關，保留 Inspector 設定的固定文字）；非 null = 設定該字。
-    private void PlayFloaty(TextMeshProUGUI target, string floatyText, object owner)
+    private void PlayFloaty(Req request)
     {
+        var target = request.floaty;
         if (target == null) return;
+        string floatyText = request.floatyText;
 
         // 每次飄字彈出時播放音效（純跳數字、無飄字的 step 不會進到這裡）。
-        if (AudioManager.Instance != null && !string.IsNullOrEmpty(previewSoundKey))
-            AudioManager.Instance.PlaySound(previewSoundKey);
+        if (AudioManager.Instance != null && !string.IsNullOrWhiteSpace(request.soundKey))
+            AudioManager.Instance.PlaySound(request.soundKey);
 
         if (_tweens.TryGetValue(target, out var old) && old != null) old.Kill();
 
         if (floatyText != null) target.text = floatyText;
-        var c = target.color;
+        var c = request.delta == 0 ? target.color : GetPreviewColor(request.delta);
         c.a = 1f;
         target.color = c;
         target.gameObject.SetActive(true);
@@ -326,6 +340,6 @@ public class StatusPreviewSequencer : MonoBehaviour
             });
 
         _tweens[target] = tween;
-        _tweenOwners[target] = owner;
+        _tweenOwners[target] = request.owner;
     }
 }

@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine;
 
 /// <summary>
-/// 主角技能點與貼紙總數面板，依自己的進度 Flag 控制顯示。
+/// 主角貼紙總數面板，依自己的進度 Flag 控制顯示。
 /// 數值與 Preview 沿用共用佇列的播放順序，演出取消只影響此面板。
 /// </summary>
 [DisallowMultipleComponent]
@@ -23,10 +23,6 @@ public class ProtagonistUI : MonoBehaviour
     [InspectorName("面板淡出秒數")]
     [Min(0f)] [SerializeField] private float fadeDuration = 0.25f;
 
-    [Header("技能點")]
-    [SerializeField] private TextMeshProUGUI textSkillPoints;
-    [SerializeField] private TextMeshProUGUI textSkillPointsPreview;
-
     [Header("貼紙總數")]
     [SerializeField] private TextMeshProUGUI textStickerCount;
     [SerializeField] private TextMeshProUGUI textStickerCountPreview;
@@ -34,7 +30,6 @@ public class ProtagonistUI : MonoBehaviour
     private GameStatusService _service;
     private ProtagonistStatusModel _protagonistModel;
     private ProgressFlagModel _flags;
-    private int _cachedSkillPoints;
     private int _cachedStickerCount;
     private readonly StatusPanelVisibilityState _visibility = new StatusPanelVisibilityState();
 
@@ -126,9 +121,7 @@ public class ProtagonistUI : MonoBehaviour
     private void UpdateStatusUI()
     {
         var model = _protagonistModel;
-        SetText(textSkillPoints, model?.SkillPoints.ToString() ?? "—");
         SetText(textStickerCount, model?.StickerCount.ToString() ?? "—");
-        _cachedSkillPoints = model?.SkillPoints ?? 0;
         _cachedStickerCount = model?.StickerCount ?? 0;
     }
 
@@ -143,16 +136,10 @@ public class ProtagonistUI : MonoBehaviour
         }
 
         // 捕捉本次數值；快取與畫面分開，避免連續事件遺失中間的變動量。
-        int skillPoints = model.SkillPoints;
         int stickerCount = model.StickerCount;
-        long skillPointsDelta = (long)skillPoints - _cachedSkillPoints;
         long stickerDelta = (long)stickerCount - _cachedStickerCount;
-        _cachedSkillPoints = skillPoints;
         _cachedStickerCount = stickerCount;
 
-        if (skillPointsDelta != 0 && (textSkillPoints != null || textSkillPointsPreview != null))
-            QueuePreview(StatusPreviewSequencer.OrderSkillPoints, textSkillPointsPreview, skillPointsDelta,
-                () => SetText(textSkillPoints, skillPoints.ToString()));
         if (stickerDelta != 0 && (textStickerCount != null || textStickerCountPreview != null))
             QueuePreview(StatusPreviewSequencer.OrderStickerCount, textStickerCountPreview, stickerDelta,
                 () => SetText(textStickerCount, stickerCount.ToString()));
@@ -166,14 +153,13 @@ public class ProtagonistUI : MonoBehaviour
                 _visibility.NotifyChangeStarted();
                 SetAlpha(_visibility.AllowsDisplay ? 1f : 0f);
                 applyValue?.Invoke();
-            }, this);
+            }, this, delta);
     }
 
     private void CancelPreviews()
     {
         StatusPreviewSequencer.CancelOwnerIfExists(this);
         _visibility.ResetPresentation();
-        HidePreview(textSkillPointsPreview);
         HidePreview(textStickerCountPreview);
     }
 

@@ -74,10 +74,13 @@ public class HeroineUI : MonoBehaviour
     [Tooltip("Mood 9～10 對應的 Text Table Key。")]
     [SerializeField] private string mood5TextKey = "Mood5";
 
-    [Header("=== Preview 顯示設定 ===")]
-    [Tooltip("正/負變動是否顯示飄字；播放間隔與淡入淡出時間改由 StatusPreviewSequencer 控制。")]
-    [SerializeField] private bool showPositivePreview = true;
-    [SerializeField] private bool showNegativePreview = true;
+    [Header("飄字音效")]
+    [InspectorName("成功音效 ID")]
+    [Tooltip("數值增加時播放的 AudioManager Key。留空不播放。")]
+    [SerializeField] private string successSoundKey = "";
+    [InspectorName("失敗音效 ID")]
+    [Tooltip("數值減少時播放的 AudioManager Key。留空不播放。")]
+    [SerializeField] private string failureSoundKey = "";
 
     [Header("=== 按鈕綁定 ===")]
     [SerializeField] private UnityEngine.UI.Button nextButton;
@@ -324,7 +327,7 @@ public class HeroineUI : MonoBehaviour
         EnqueueArrowPreview(
             InterestPreviewOrder,
             () => SetText(textInterest, newValue),
-            PreviewIfAllowed(textInterestPreview, delta),
+            textInterestPreview,
             delta);
     }
 
@@ -335,7 +338,7 @@ public class HeroineUI : MonoBehaviour
         EnqueueArrowPreview(
             MoodPreviewOrder,
             () => SetMoodText(newValue),
-            PreviewIfAllowed(textMoodPreview, delta),
+            textMoodPreview,
             delta, isMood: true);
     }
 
@@ -369,7 +372,7 @@ public class HeroineUI : MonoBehaviour
         EnqueueArrowPreview(
             TrustPreviewOrder,
             () => SetText(textTrust, newValue),
-            PreviewIfAllowed(textTrustPreview, delta),
+            textTrustPreview,
             delta);
     }
 
@@ -380,7 +383,7 @@ public class HeroineUI : MonoBehaviour
         EnqueueArrowPreview(
             LibidoPreviewOrder,
             () => SetText(textLibido, newValue),
-            PreviewIfAllowed(textLibidoPreview, delta),
+            textLibidoPreview,
             delta);
     }
 
@@ -453,9 +456,7 @@ public class HeroineUI : MonoBehaviour
     {
         if (target == null) return;
         target.text = GetPreviewText(delta, isMood);
-        var c = target.color;
-        c.a = delta == 0 ? 0f : 1f;
-        target.color = c;
+        target.color = StatusPreviewSequencer.GetPreviewColor(delta);
         if (delta != 0) target.gameObject.SetActive(true);
     }
 
@@ -480,7 +481,7 @@ public class HeroineUI : MonoBehaviour
                 _visibility.NotifyChangeStarted();
                 SetCanvasGroupAlpha(panel.canvasGroup, _visibility.AllowsDisplay ? 1f : 0f);
                 applyValue?.Invoke();
-            }, this);
+            }, this, delta, delta > 0 ? successSoundKey : failureSoundKey);
     }
 
     private void HideAllPreviewTexts()
@@ -503,14 +504,6 @@ public class HeroineUI : MonoBehaviour
     private static void SetText(TextMeshProUGUI target, int value)
     {
         if (target != null) target.text = value.ToString();
-    }
-
-    // 依正/負顯示設定決定是否要冒飄字；不允許時回傳 null（數字仍會跳）。
-    private TextMeshProUGUI PreviewIfAllowed(TextMeshProUGUI target, int delta)
-    {
-        if (delta > 0 && !showPositivePreview) return null;
-        if (delta < 0 && !showNegativePreview) return null;
-        return target;
     }
 
     // ==========================================================
