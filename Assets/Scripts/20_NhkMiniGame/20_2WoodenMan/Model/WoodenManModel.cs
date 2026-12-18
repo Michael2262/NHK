@@ -36,6 +36,9 @@ public sealed class WoodenManModel
     private readonly double warningSeconds;
     private readonly double idleSeconds;
     private readonly double lookingGraceSeconds;
+    private readonly double lookingPulseInterval;
+    private double nextLookingPulseAt;
+    private double pausedPulseRemaining;
     private readonly int forcedLookingCountdown;
     private double lookingGraceExpiresAt;
     private double pausedLookingGraceRemaining;
@@ -61,6 +64,7 @@ public sealed class WoodenManModel
     public string StageName => StageIndex < 0 ? string.Empty : stages[StageIndex].Name;
     public PlayState State { get; private set; } = PlayState.Inactive;
     public bool IsPaused { get; private set; }
+    public bool IsIdle { get; private set; } = true;
     /// <summary>只控制預告結束時能否進入注視；不暫停判定，也不解除已開始的注視。</summary>
     public bool CanTriggerLooking { get; set; } = true;
     /// <summary>可再未命中的次數；0 表示下次預告結束必定注視，仍受注視權限限制。</summary>
@@ -76,10 +80,10 @@ public sealed class WoodenManModel
     public WoodenManModel(float maxAwareness, float lookingIncrease, float warningSeconds,
         float idleSeconds, IReadOnlyList<Stage> definitions, Func<float> readAwareness,
         Action<float> addAwareness, Func<double> nextRandom = null, float warningCooldownSeconds = 1f,
-        float lookingGraceSeconds = 0.5f, int forcedLookingCountdown = 10)
+        float lookingGraceSeconds = 0.5f, int forcedLookingCountdown = 10, float lookingPulseInterval = 0.5f)
     {
         ValidateSettings(maxAwareness, lookingIncrease, warningSeconds, idleSeconds, definitions,
-            warningCooldownSeconds, lookingGraceSeconds, forcedLookingCountdown);
+            warningCooldownSeconds, lookingGraceSeconds, forcedLookingCountdown, lookingPulseInterval);
         this.readAwareness = readAwareness ?? throw new ArgumentNullException(nameof(readAwareness));
         this.addAwareness = addAwareness ?? throw new ArgumentNullException(nameof(addAwareness));
         MaxAwareness = maxAwareness;
@@ -87,6 +91,7 @@ public sealed class WoodenManModel
         this.warningSeconds = warningSeconds;
         this.idleSeconds = idleSeconds;
         this.lookingGraceSeconds = lookingGraceSeconds;
+        this.lookingPulseInterval = lookingPulseInterval;
         this.forcedLookingCountdown = forcedLookingCountdown;
         ForcedLookingRemaining = forcedLookingCountdown;
         this.warningCooldownSeconds = warningCooldownSeconds;
@@ -98,16 +103,17 @@ public sealed class WoodenManModel
 
     public static void ValidateSettings(float maxAwareness, float lookingIncrease,
         float warningSeconds, float idleSeconds, IReadOnlyList<Stage> definitions, float warningCooldownSeconds = 1f,
-        float lookingGraceSeconds = 0.5f, int forcedLookingCountdown = 10)
+        float lookingGraceSeconds = 0.5f, int forcedLookingCountdown = 10, float lookingPulseInterval = 0.5f)
     {
         RequirePositive(maxAwareness, "警覺上限");
         RequirePositive(lookingIncrease, "注視時警覺增加量");
         RequirePositive(warningSeconds, "預告時間");
         RequirePositive(idleSeconds, "停手解除時間");
+        RequirePositive(lookingPulseInterval, "注視脈衝間隔");
         if (forcedLookingCountdown < 0)
             throw new ArgumentException("強制注視倒數必須是非負整數；0 表示每次預告結束都必定注視（仍受注視權限限制）。");
         if (!IsFinite(lookingGraceSeconds) || lookingGraceSeconds < 0f)
-            throw new ArgumentException("注視時寬限時間必須是有限的非負數；0 表示立即接受判定。");
+            throw new ArgumentException("注視時寬限時間必須是有限的非負數，0 表示立即開始計算脈衝間隔。");
         if (!IsFinite(warningCooldownSeconds) || warningCooldownSeconds < 0f)
             throw new ArgumentException("預告冷卻時間必須是有限的非負數；0 表示不保留結束後的冷卻。");
         if (definitions == null || definitions.Count == 0)
@@ -150,6 +156,8 @@ public sealed class WoodenManModel
                 pausedRemaining = 0d;
                 lookingGraceExpiresAt = State == PlayState.Looking ? now + pausedLookingGraceRemaining : 0d;
                 pausedLookingGraceRemaining = 0d;
+                nextLookingPulseAt = State == PlayState.Looking ? now + pausedPulseRemaining : 0d;
+                pausedPulseRemaining = 0d;
                 warningCooldownExpiresAt = now + pausedWarningCooldownRemaining;
                 pausedWarningCooldownRemaining = 0d;
                 bool valueChanged = Awareness != observedAwareness;
@@ -162,7 +170,8 @@ public sealed class WoodenManModel
 
             State = PlayState.Safe;
             ForcedLookingRemaining = forcedLookingCountdown;
-            ClearLookingGrace();
+            IsIdle = true;
+            ClearLookingTimers();
             expiresAt = 0d;
             pausedRemaining = 0d;
             warningCooldownExpiresAt = now;
@@ -185,6 +194,7 @@ public sealed class WoodenManModel
             ? Math.Max(0d, expiresAt - now) : 0d;
         pausedWarningCooldownRemaining = Math.Max(0d, warningCooldownExpiresAt - now);
         pausedLookingGraceRemaining = GetLookingGraceRemaining(now);
+        pausedPulseRemaining = State == PlayState.Looking ? Math.Max(0d, nextLookingPulseAt - now) : 0d;
         IsPaused = true;
         BumpRevision();
     }
@@ -194,7 +204,8 @@ public sealed class WoodenManModel
     {
         State = PlayState.Inactive;
         ForcedLookingRemaining = forcedLookingCountdown;
-        ClearLookingGrace();
+        IsIdle = true;
+        ClearLookingTimers();
         IsPaused = false;
         expiresAt = 0d;
         pausedRemaining = 0d;
@@ -222,7 +233,7 @@ public sealed class WoodenManModel
         finally { processing = wasProcessing; }
     }
 
-    /// <summary>只推進階段時間；不會自行產生操作或增加警覺。</summary>
+    /// <summary>解除時間到期優先於同時到達的脈衝。脈衝本身不延長注視。</summary>
     public void Tick(double now)
     {
         if (processing || !IsRunning || !IsFinite(now)) return;
@@ -230,8 +241,45 @@ public sealed class WoodenManModel
         SynchronizeAwareness();
         if (Revision != revision) return;
         processing = true;
-        try { Advance(now); }
+        try
+        {
+            if (!Advance(now) || State != PlayState.Looking || now < nextLookingPulseAt) return;
+            if (IsIdle)
+            {
+                SkipIdlePulses(now);
+                return;
+            }
+
+            // 沿用原本的節拍。先排下一次，讓事件內的暫停能保留正確的剩餘時間。
+            while (nextLookingPulseAt <= now && !IsIdle)
+            {
+                double due = nextLookingPulseAt;
+                nextLookingPulseAt += lookingPulseInterval;
+                if (nextLookingPulseAt <= due) break;
+                float before = Awareness;
+                revision = Revision;
+                Increase(lookingIncrease);
+                if (Revision != revision) return;
+                BumpRevision();
+                revision = Revision;
+                Publish(Awareness != before);
+                if (Revision != revision || State != PlayState.Looking) return;
+            }
+        }
         finally { processing = false; }
+    }
+
+    /// <summary>立即停手，保留目前狀態、解除期限與脈衝節拍。可由預告或注視事件呼叫。</summary>
+    public void NotifyIdle()
+    {
+        if (IsRunning) IsIdle = true;
+    }
+
+    private void SkipIdlePulses(double now)
+    {
+        if (nextLookingPulseAt > now) return;
+        double count = Math.Floor((now - nextLookingPulseAt) / lookingPulseInterval) + 1d;
+        nextLookingPulseAt += count * lookingPulseInterval;
     }
 
     public void NotifyAction(double now)
@@ -245,31 +293,30 @@ public sealed class WoodenManModel
         try
         {
             // 邊界先結束已到期的狀態，避免 Update 順序改變操作的判定結果。
-            if (!Advance(now) || !CanAcceptAction(now)) return;
+            if (!Advance(now) || !IsRunning) return;
+            if (State == PlayState.Looking)
+            {
+                // 即使在寬限內也記錄動作。重新操作前先略過停手期間已到期的節拍。
+                if (IsIdle) SkipIdlePulses(now);
+                IsIdle = false;
+                expiresAt = now + idleSeconds;
+                return;
+            }
+            IsIdle = false;
             Stage stage = stages[StageIndex];
             PlayState beforeState = State;
             float beforeAwareness = Awareness;
             int revision = Revision;
 
-            if (State == PlayState.Looking)
+            if (Roll(stage.NormalIncreaseChance)) Increase(stage.NormalIncrease);
+            if (Revision != revision) return;
+            // 預告中不重抽、不延長。冷卻中仍可增加 Awake，但不抽選新預告。
+            if (State != PlayState.Full && beforeState == PlayState.Safe
+                && now >= warningCooldownExpiresAt && Roll(stage.WarningChance))
             {
-                expiresAt = now + idleSeconds;
-                Increase(lookingIncrease);
-                if (Revision != revision) return;
-            }
-            else
-            {
-                if (Roll(stage.NormalIncreaseChance)) Increase(stage.NormalIncrease);
-                if (Revision != revision) return;
-                // 預告中不重抽、不延長；冷卻中仍可增加 Awake，但不抽選新預告。
-                // 本輪沿用操作前的階段。
-                if (State != PlayState.Full && beforeState == PlayState.Safe
-                    && now >= warningCooldownExpiresAt && Roll(stage.WarningChance))
-                {
-                    State = PlayState.Warning;
-                    pendingLookingChance = stage.LookingChance;
-                    expiresAt = now + warningSeconds;
-                }
+                State = PlayState.Warning;
+                pendingLookingChance = stage.LookingChance;
+                expiresAt = now + warningSeconds;
             }
 
             BumpRevision();
@@ -281,7 +328,7 @@ public sealed class WoodenManModel
     public double GetWarningRemaining(double now) => Remaining(PlayState.Warning, now);
     public double GetIdleRemaining(double now) => Remaining(PlayState.Looking, now);
 
-    /// <summary>寬限期間直接忽略操作，不補算 Awake，也不延長停手倒數。</summary>
+    /// <summary>是否已可判定 Awake。寬限內仍記錄操作與停手狀態。</summary>
     public bool CanAcceptAction(double now)
         => IsRunning && IsFinite(now) && GetLookingGraceRemaining(now) <= 0d;
 
@@ -289,10 +336,12 @@ public sealed class WoodenManModel
         => State == PlayState.Looking && IsFinite(now)
             ? (IsPaused ? pausedLookingGraceRemaining : Math.Max(0d, lookingGraceExpiresAt - now)) : 0d;
 
-    private void ClearLookingGrace()
+    private void ClearLookingTimers()
     {
         lookingGraceExpiresAt = 0d;
         pausedLookingGraceRemaining = 0d;
+        nextLookingPulseAt = 0d;
+        pausedPulseRemaining = 0d;
     }
 
     private double Remaining(PlayState state, double now)
@@ -322,11 +371,13 @@ public sealed class WoodenManModel
             expiresAt = now + idleSeconds;
             // 先建立寬限再派送注視事件；停手倒數仍從注視開始，不因寬限延後。
             lookingGraceExpiresAt = now + lookingGraceSeconds;
+            nextLookingPulseAt = lookingGraceExpiresAt + lookingPulseInterval;
         }
         else
         {
+            if (State == PlayState.Looking) IsIdle = true;
             State = PlayState.Safe;
-            ClearLookingGrace();
+            ClearLookingTimers();
             expiresAt = 0d;
         }
         pendingLookingChance = 0f;
@@ -359,7 +410,8 @@ public sealed class WoodenManModel
         StageIndex = ResolveStage();
         if (!IsRunning || Awareness < MaxAwareness) return;
         State = PlayState.Full;
-        ClearLookingGrace();
+        IsIdle = true;
+        ClearLookingTimers();
         expiresAt = 0d;
         warningCooldownExpiresAt = 0d;
         pausedWarningCooldownRemaining = 0d;

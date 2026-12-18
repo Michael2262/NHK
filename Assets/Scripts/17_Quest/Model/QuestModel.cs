@@ -2,13 +2,14 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>
-/// 每筆任務的唯一進度來源。只管理啟停、成功計次、每日限制、完成與已發獎勵紀錄。
+/// 每筆任務進度與整輪 Mission 發放紀錄的唯一來源。
 /// 遊戲層自行判定成功與消耗資源；固定獎勵由 QuestRewardService 套用。
 /// </summary>
 public sealed class QuestModel
 {
     private readonly Dictionary<string, QuestInfo> _catalog = new Dictionary<string, QuestInfo>(StringComparer.Ordinal);
     private readonly List<string> _order = new List<string>();
+    private readonly Dictionary<int, MissionInfo> _missions = new Dictionary<int, MissionInfo>();
     private readonly Dictionary<string, QuestProgressSaveData> _progress = new Dictionary<string, QuestProgressSaveData>(StringComparer.Ordinal);
     private readonly Func<int> _getDay;
     private readonly Action<string> _reportWarning;
@@ -17,6 +18,8 @@ public sealed class QuestModel
     private bool _busy;
 
     public string ConfigurationError { get; }
+    internal string MissionConfigurationError { get; }
+    internal string MissionHeroineID { get; }
     public string LoadError { get; private set; }
     public bool IsBusy => _busy;
 
@@ -37,12 +40,48 @@ public sealed class QuestModel
                 _catalog.Add(info.QuestID, info);
                 _order.Add(info.QuestID);
             }
+            MissionHeroineID = database.HeroineID;
+            MissionConfigurationError = database.GetStageConfigurationError();
+            if (MissionConfigurationError == null && database.StageRequirements != null)
+                foreach (var row in database.StageRequirements)
+                    _missions.Add(row.RewardLevel, new MissionInfo(row));
         }
         NewGame();
     }
 
     public QuestInfo GetDefinition(string questID)
         => questID != null && _catalog.TryGetValue(questID, out var info) ? info : null;
+
+    internal MissionInfo GetMission(int level)
+        => _missions.TryGetValue(level, out var mission) ? mission : null;
+
+    internal bool IsMissionIssued(int level)
+        => LoadError == null && _state.IssuedRewardLevels.Contains(level);
+
+    internal bool CanIssueMission(int level)
+    {
+        var mission = GetMission(level);
+        if (mission == null || mission.QuestIDs.Count == 0 || IsMissionIssued(level)) return false;
+        foreach (string id in mission.QuestIDs)
+            if (CheckQuest(id) != QuestResult.Success) return false;
+        return true;
+    }
+
+    // 由 QuestStageModel 確認當前階段與女主角門檻。整張任務單只通知一次。
+    internal bool TryIssueMission(int level)
+    {
+        if (!CanIssueMission(level)) return false;
+        return Mutate(() =>
+        {
+            foreach (string id in _missions[level].QuestIDs)
+            {
+                var progress = _progress[id];
+                // 舊劇情可能已單獨發放過部分任務，不重置進度或重新開啟已結算的任務。
+                if (!progress.IsCompleted && !progress.IsRewarded) progress.IsActive = true;
+            }
+            _state.IssuedRewardLevels.Add(level);
+        }) == QuestResult.Success;
+    }
 
     /// <summary>回傳複本；外部不可繞過 Model 改寫存檔狀態。</summary>
     public QuestProgressSaveData GetProgress(string questID)
@@ -261,6 +300,7 @@ public sealed class QuestModel
                 candidate.QuestDataList[i].IsRewarded = false;
             }
         }
+        bool migrateMissions = candidate.Version < 3;
         candidate.Version = QuestSaveData.CurrentVersion;
         candidate.LegacyActiveQuestIDs = null;
         _state = candidate;
@@ -274,15 +314,46 @@ public sealed class QuestModel
             else
                 missingIDs.Add(id);
         }
+        if (migrateMissions) RestoreLegacyMissions();
         AddMissingDefaults();
         if (missingIDs.Count > 0)
             _reportWarning?.Invoke($"[QuestModel] 下列舊任務找不到定義，已保留存檔紀錄並略過使用，不影響其他任務：{string.Join(", ", missingIDs)}。");
     }
 
+    // 舊版沒有整輪紀錄，僅在原存檔中每項 Quest 都有啟用或執行跡象時補記。
+    private void RestoreLegacyMissions()
+    {
+        _state.IssuedRewardLevels = new List<int>();
+        foreach (var entry in _missions)
+        {
+            var ids = entry.Value.QuestIDs;
+            if (ids.Count == 0) continue;
+            bool issued = true;
+            foreach (string id in ids)
+            {
+                if (!_progress.TryGetValue(id, out var record) || (!record.IsActive && record.LastPerformedDay < 0))
+                {
+                    issued = false;
+                    break;
+                }
+            }
+            if (issued) _state.IssuedRewardLevels.Add(entry.Key);
+        }
+    }
+
     private string ValidateSaveData(QuestSaveData data)
     {
-        if (data.Version != 1 && data.Version != QuestSaveData.CurrentVersion)
+        if (data.Version < 1 || data.Version > QuestSaveData.CurrentVersion)
             return $"不支援的資料版本 {data.Version}。";
+        if (data.Version >= 3)
+        {
+            if (data.IssuedRewardLevels == null) return "缺少 Mission 發放清單。";
+            var issued = new HashSet<int>();
+            foreach (int level in data.IssuedRewardLevels)
+                if (level < ProtagonistStatusModel.RewardLevelMin || level > ProtagonistStatusModel.RewardLevelMax
+                    || !issued.Add(level))
+                    return $"Mission 發放紀錄的 RewardLevel 無效或重複：{level}。";
+        }
         if (data.QuestIDs == null || data.QuestDataList == null || data.QuestIDs.Count != data.QuestDataList.Count)
             return "任務 ID 與資料清單缺失或長度不一致。";
         if (data.QuestIDs.Count > 0 && (!_hasDatabase || ConfigurationError != null))

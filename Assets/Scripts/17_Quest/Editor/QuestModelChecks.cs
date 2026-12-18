@@ -13,7 +13,7 @@ public static class QuestModelChecks
         int failed = 0;
         Check("獨立啟停、每日限制、完成與已發獎紀錄", CheckProgress, ref failed);
         Check("存檔往返、切槽、新遊戲與查詢隔離", CheckSave, ref failed);
-        Check("第一版進度轉換與第二版存檔格式", CheckMigration, ref failed);
+        Check("第一版進度轉換與現行存檔格式", CheckMigration, ref failed);
         Check("無效資料保護與事件重入", CheckInvalidData, ref failed);
         Check("SO 名稱識別與資產引用操作", CheckAssetReferences, ref failed);
         Check("缺少定義的舊任務保留、隔離與存檔往返", CheckMissingDefinitions, ref failed);
@@ -23,9 +23,13 @@ public static class QuestModelChecks
         Check("無效獎勵不部分發放也不跳過", CheckInvalidRewards, ref failed);
         Check("Flag 獎勵存活週期與關閉行為", CheckFlagRewardLifetimes, ref failed);
         Check("已啟動未完成查詢與無效資料", CheckActiveIncomplete, ref failed);
+        Check("Mission 雙門檻、角色重建與錯誤隔離", CheckStageRequirements, ref failed);
+        Check("Mission 整輪發放、重入與存檔隔離", CheckMissionIssue, ref failed);
+        Check("Mission 舊存檔轉換與清單防呆", CheckMissionMigration, ref failed);
         Check("追蹤名單排序、同日保留、撤下不補位與刷新", CheckTrackerSelection, ref failed);
         Check("追蹤項目貼紙、每日勾選與完成顯示資料", CheckTrackerPresentation, ref failed);
-        if (failed == 0) Debug.Log("[Quest 自我檢查] 14 組全部通過；未修改遊戲中的 Model 或任何資產。");
+        Check("追蹤面板兌換提示、下輪條件與同日發放", CheckTrackerMissionHints, ref failed);
+        if (failed == 0) Debug.Log("[Quest 自我檢查] 18 組全部通過，未修改遊戲中的 Model 或任何資產。");
         else Debug.LogError($"[Quest 自我檢查] {failed} 組失敗，請查看前面的錯誤。");
     }
 
@@ -42,6 +46,145 @@ public static class QuestModelChecks
     private static void Expect(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static void CheckStageRequirements()
+    {
+        using (var f = new Fixture())
+        {
+            var protagonist = new ProtagonistStatusModel();
+            var heroine = new HeroineStatusModel(new HeroineStat { ID = "H" }, null);
+            heroine.SetTrust(0);
+            f.Database.HeroineID = "H";
+            QuestStageModel CreateStages() => new QuestStageModel(new QuestModel(f.Database, () => f.Day),
+                protagonist, id => id == "H" ? heroine : null);
+            var empty = CreateStages();
+            Expect(!empty.HasNextQuestStage() && !empty.IsNextQuestTrustMet() && empty.GetNextQuestMissingTrust() == -1,
+                "空表不能視為零門檻。");
+
+            var rows = f.Database.StageRequirements;
+            rows.Add(new QuestStageRequirement { RewardLevel = 1, RequiredTrust = 20, RequiredInterest = 5, Quests = { f.A } });
+            rows.Add(new QuestStageRequirement { RewardLevel = 0, RequiredTrust = 0 });
+            var stages = CreateStages();
+            Expect(stages.IsNextQuestTrustMet() && stages.GetRequiredTrustForRewardLevel(1) == 20,
+                "第 0 階可設定零門檻，查詢應依 RewardLevel 而非清單位置。");
+            protagonist.SetStickerCount(10);
+            Expect(stages.GetNextQuestRequiredTrust() == 0, "取得貼紙不能取代兌換獎勵。");
+            Expect(!stages.TryIssue(0) && !stages.IsIssued(0), "空清單不得誤記為已發放。");
+            protagonist.SetRewardLevel(1);
+            heroine.SetTrust(19);
+            rows[0].RequiredTrust = 99;
+            Expect(stages.HasNextQuestStage() && stages.GetNextQuestMissingTrust() == 1 && !stages.IsNextQuestTrustMet(),
+                "需使用建立時的門檻與目前角色的 Trust。");
+            heroine.SetTrust(20);
+            Expect(stages.IsNextQuestTrustMet() && stages.GetNextQuestMissingInterest() == 5 && !stages.TryIssue(1),
+                "只滿足 Trust 不可通過雙門檻。");
+            heroine.SetInterest(5);
+            Expect(stages.CanIssue(1) && stages.GetNextQuestMissingInterest() == 0, "兩項都剛好達標應通過。");
+            heroine.SetTrust(19);
+            Expect(!stages.CanIssue(1), "只滿足 Interest 不可通過雙門檻。");
+            heroine.SetTrust(21);
+            Expect(stages.GetNextQuestMissingTrust() == 0, "超過門檻時差額不得為負。");
+            heroine = new HeroineStatusModel(new HeroineStat { ID = "H" }, null);
+            heroine.SetTrust(0);
+            Expect(stages.GetNextQuestMissingTrust() == 20 && stages.GetNextQuestMissingInterest() == 5,
+                "讀檔重建角色後不能沿用先前的數值。");
+            heroine = null;
+            Expect(!stages.IsNextQuestTrustMet() && stages.GetNextQuestMissingTrust() == -1, "找不到角色不得通過。");
+            protagonist.SetRewardLevel(2);
+            Expect(!stages.HasNextQuestStage() && stages.GetNextQuestRequiredTrust() == -1, "未設定階段不得沿用前一階。");
+
+            rows[0].RewardLevel = 0;
+            var invalid = CreateStages();
+            Expect(invalid.ConfigurationError != null && invalid.GetRequiredTrustForRewardLevel(0) == -1
+                && new QuestModel(f.Database, () => f.Day).ConfigurationError == null, "重複階段應只停用門檻表。");
+            rows[0].RewardLevel = 1;
+            rows[0].RequiredTrust = HeroineStatusModel.TrustMax + 1;
+            Expect(CreateStages().ConfigurationError != null, "不可接受無法達到的信任門檻。");
+            rows[0].RequiredTrust = 0;
+            rows[0].RequiredInterest = HeroineStatusModel.InterestMax + 1;
+            Expect(CreateStages().ConfigurationError != null, "不可接受無法達到的性興味門檻。");
+        }
+    }
+
+    private static void CheckMissionIssue()
+    {
+        using (var f = new Fixture((a, b) => b.InitiallyActive = false))
+        {
+            var protagonist = new ProtagonistStatusModel();
+            var heroine = new HeroineStatusModel(new HeroineStat { ID = "H" }, null);
+            heroine.SetTrust(0);
+            f.Database.StageRequirements.Add(new QuestStageRequirement { RewardLevel = 0, RequiredInterest = 3, Quests = { f.A, f.B } });
+            var quests = new QuestModel(f.Database, () => f.Day);
+            var missions = new QuestStageModel(quests, protagonist, id => heroine);
+            f.Database.StageRequirements[0].Quests.Clear();
+            var before = quests.ToSaveData();
+            int changes = 0;
+            bool atomic = false;
+            quests.OnChanged += () =>
+            {
+                changes++;
+                atomic = missions.IsIssued(0) && quests.GetProgress("A").IsActive && quests.GetProgress("B").IsActive
+                    && !missions.TryIssue(0) && quests.SetActive("A", false) == QuestResult.Busy;
+            };
+            Expect(!missions.TryIssue(0) && !missions.IsIssued(0), "Interest 未達標應拒絕。");
+            heroine.SetInterest(3);
+            protagonist.SetRewardLevel(1);
+            Expect(!missions.TryIssue(0) && !missions.TryIssue(1), "不能發放其他階段或未設定的任務單。");
+            protagonist.SetRewardLevel(0);
+            Expect(missions.CanIssue(0) && changes == 0 && quests.GetActiveQuestIDs().Length == 0, "達標與查詢不可自動發放。");
+            Expect(missions.TryIssue(0) && atomic && changes == 1, "需整輪生效後才通知一次，且不可重入。");
+            Expect(!missions.CanIssue(0) && !missions.TryIssue(0) && changes == 1
+                && protagonist.RewardLevel == 0 && protagonist.StickerCount == 0, "不可重複發放或更動兌換進度。");
+            quests.SetActive("A", false);
+            quests.SetActive("B", false);
+            var saved = JsonConvert.DeserializeObject<QuestSaveData>(JsonConvert.SerializeObject(quests.ToSaveData()));
+            quests.ToSaveData().IssuedRewardLevels.Clear();
+            Expect(missions.IsIssued(0), "外部不得透過存檔複本修改發放紀錄。");
+            int previous = changes;
+            quests.LoadFromSaveData(before);
+            Expect(missions.CanIssue(0), "切換較早的存檔應能發放。");
+            quests.LoadFromSaveData(saved);
+            saved.IssuedRewardLevels.Clear();
+            Expect(missions.IsIssued(0) && !missions.TryIssue(0) && changes == previous, "全部停用再讀檔仍不可重發或通知。");
+            quests.NewGame();
+            Expect(missions.CanIssue(0) && changes == previous, "新遊戲應靜默清空發放紀錄。");
+        }
+    }
+
+    private static void CheckMissionMigration()
+    {
+        using (var f = new Fixture((a, b) => b.InitiallyActive = false))
+        {
+            var row = new QuestStageRequirement { Quests = { f.A, f.B } };
+            f.Database.StageRequirements.Add(row);
+            var quests = new QuestModel(f.Database, () => f.Day);
+            var heroine = new HeroineStatusModel(new HeroineStat { ID = "H" }, null);
+            var missions = new QuestStageModel(quests, new ProtagonistStatusModel(), id => heroine);
+            var old = JsonConvert.DeserializeObject<QuestSaveData>(
+                "{'Version':2,'QuestIDs':['A','B'],'QuestDataList':[{'CurrentCount':2,'LastPerformedDay':1,'IsCompleted':true,'IsRewarded':true},{'IsActive':true}]}");
+            quests.LoadFromSaveData(old);
+            Expect(missions.IsIssued(0) && !missions.TryIssue(0), "舊存檔已領獎及執行中的任務應視為已發放。");
+            old.QuestDataList[1].IsActive = false;
+            quests.LoadFromSaveData(old);
+            Expect(!missions.IsIssued(0) && missions.TryIssue(0) && quests.GetProgress("B").IsActive
+                && !quests.GetProgress("A").IsActive && quests.GetProgress("A").IsRewarded, "補發不得重開已領獎項目。");
+            var broken = quests.ToSaveData();
+            broken.IssuedRewardLevels.Add(0);
+            quests.LoadFromSaveData(broken);
+            Expect(quests.LoadError != null && !missions.TryIssue(0), "重複發放紀錄應阻擋操作。");
+            row.Quests.Add(null);
+            var invalid = new QuestModel(f.Database, () => f.Day);
+            Expect(!new QuestStageModel(invalid, new ProtagonistStatusModel(), id => heroine).TryIssue(0)
+                && invalid.GetActiveQuestIDs().Length == 0 && invalid.SetActive("A", true) == QuestResult.Success,
+                "無效成員不可造成部分發放，也不應停用單項操作。");
+            row.Quests.RemoveAt(2);
+            f.Database.StageRequirements.Add(new QuestStageRequirement { RewardLevel = 1, Quests = { f.A } });
+            Expect(f.Database.GetStageConfigurationError() != null, "不可跨輪重複使用同一筆領獎進度。");
+            f.Database.StageRequirements.RemoveAt(1);
+            f.Database.Tasks.Remove(f.B);
+            Expect(f.Database.GetStageConfigurationError() != null, "不可發放總表之外的 Quest。");
+        }
     }
 
     private static void CheckProgress()
@@ -110,7 +253,7 @@ public static class QuestModelChecks
             Expect(!f.Model.GetProgress("A").IsRewarded, "不能把舊門檻領獎推測成每筆已發獎。");
             var json = JsonConvert.SerializeObject(f.Model.ToSaveData());
             Expect(!json.Contains("ActiveQuestIDs") && !json.Contains("UncreditedStickers") && !json.Contains("ClaimedRewardIDs"), "新存檔不可再寫舊批次、貼紙、門檻領獎欄位。");
-            Expect(f.Model.ToSaveData().Version == 2, "轉換後應使用第二版。");
+            Expect(f.Model.ToSaveData().Version == QuestSaveData.CurrentVersion, "轉換後應使用現行版本。");
         }
     }
 
@@ -225,13 +368,13 @@ public static class QuestModelChecks
             const string legacy = "{'Version':1,'ActiveQuestIDs':['Removed'],'QuestIDs':['Removed'],'QuestDataList':[{'CurrentCount':8,'IsCompleted':true,'LastPerformedDay':1}]}";
             f.Model.LoadFromSaveData(JsonConvert.DeserializeObject<QuestSaveData>(legacy));
             var migrated = f.Model.ToSaveData();
-            Expect(f.Model.LoadError == null && migrated.Version == 2 && migrated.QuestDataList[0].IsActive
+            Expect(f.Model.LoadError == null && migrated.Version == QuestSaveData.CurrentVersion && migrated.QuestDataList[0].IsActive
                 && !migrated.QuestDataList[0].IsRewarded && f.Model.GetProgress("Removed") == null,
                 "第一版缺少定義的任務仍須轉換啟動紀錄並隔離使用。");
             Expect(f.Model.GetProgress("B").IsActive && f.Model.SetActive("A", true) == QuestResult.Success,
                 "舊存檔未包含的任務應套用初始狀態且可啟動。");
             f.Model.LoadFromSaveData(JsonConvert.DeserializeObject<QuestSaveData>(JsonConvert.SerializeObject(migrated)));
-            Expect(f.Model.LoadError == null, "轉換後含舊任務的第二版存檔應可再次載入。");
+            Expect(f.Model.LoadError == null, "轉換後含舊任務的存檔應可再次載入。");
         }
     }
 
@@ -305,6 +448,7 @@ public static class QuestModelChecks
             {
                 var protagonist = new ProtagonistStatusModel();
                 var heroine = new HeroineStatusModel(new HeroineStat { ID = "H" }, null);
+                heroine.SetTrust(0); // 固定獎勵測試的起點，不依賴遊戲開局信任度。
                 var flags = new ProgressFlagModel();
                 var service = new QuestRewardService(f.Model, protagonist, id => id == "H" ? heroine : null, flags);
                 Expect(!service.HasUnclaimedRewards, "未完成不應有待領獎勵。");
@@ -414,6 +558,7 @@ public static class QuestModelChecks
                 && protagonist.StickerCount == 0 && !f.Model.GetProgress(f.A).IsRewarded
                 && !f.Model.GetProgress(f.B).IsRewarded, "角色缺失時不能部分發獎或跳過第一筆。");
             heroine = new HeroineStatusModel(new HeroineStat { ID = "H" }, null);
+            heroine.SetTrust(0);
             Expect(service.ClaimNextReward() == QuestResult.Success && heroine.Trust == 3,
                 "角色重新建立後，領取應解析目前正式 Model。");
         }
@@ -511,6 +656,71 @@ public static class QuestModelChecks
         var database = ScriptableObject.CreateInstance<QuestDatabase>();
         try { Expect(!new QuestModel(database, () => 1).HasActiveIncompleteQuests, "空資料庫應回傳 false。"); }
         finally { UnityEngine.Object.DestroyImmediate(database); }
+    }
+
+    private static void CheckTrackerMissionHints()
+    {
+        using (var f = new Fixture((a, b) =>
+        {
+            a.RequiredCount = b.RequiredCount = 1;
+            b.InitiallyActive = false;
+        }))
+        {
+            f.Database.StageRequirements.Add(new QuestStageRequirement { Quests = { f.A } });
+            f.Database.StageRequirements.Add(new QuestStageRequirement
+                { RewardLevel = 1, RequiredTrust = 30, RequiredInterest = 15, Quests = { f.B } });
+            f.Database.StageRequirements.Add(new QuestStageRequirement { RewardLevel = 2 });
+            var quests = new QuestModel(f.Database, () => f.Day);
+            var protagonist = new ProtagonistStatusModel();
+            var heroine = new HeroineStatusModel(new HeroineStat { ID = "H" }, null);
+            heroine.SetTrust(20);
+            var missions = new QuestStageModel(quests, protagonist, id => heroine);
+            var tracker = new QuestTrackerModel(quests, missions);
+            tracker.RefreshTasks(f.Day, 3);
+            Expect(tracker.GetHint().Kind == MissionHintKind.None, "教學前不得提早顯示第一輪提示。");
+            Expect(missions.TryIssue(0), "第一輪應可發放。");
+            tracker.UpdateProgress(f.Day, 3);
+            protagonist.SetStickerCount(5);
+            Expect(TrackerIDs(tracker) == "A" && tracker.GetHint().Kind == MissionHintKind.None,
+                "仍有任務時即使貼紙已足夠也不應顯示兌換提示。");
+            quests.TryRecordAction("A");
+            quests.SetActive("A", false);
+            tracker.RefreshTasks(f.Day, 3);
+            Expect(TrackerIDs(tracker) == "A" && tracker.GetHint().Kind == MissionHintKind.None,
+                "停用但尚未領獎的任務不能被提示取代。");
+            quests.TryMarkRewarded("A");
+            tracker.UpdateProgress(f.Day, 3);
+            var hint = tracker.GetHint();
+            Expect(TrackerIDs(tracker) == "" && hint.Kind == MissionHintKind.RewardReady && !hint.ShowTrust && !hint.ShowInterest,
+                "最後一張貼紙領完後只提示兌換，不能提早透露下輪門檻。");
+            protagonist.SetRewardLevel(1);
+            hint = tracker.GetHint();
+            Expect(hint.Kind == MissionHintKind.Requirements && hint.ShowTrust && hint.ShowInterest
+                && hint.RequiredTrust == 30 && hint.Trust == 20 && hint.RequiredInterest == 15 && hint.Interest == 0,
+                "兌換後才顯示兩項尚缺的條件。");
+            heroine.SetInterest(15);
+            Expect(tracker.GetHint().ShowTrust && !tracker.GetHint().ShowInterest, "只缺信任度應只顯示一行。");
+            heroine.SetTrust(30);
+            heroine.SetInterest(14);
+            Expect(!tracker.GetHint().ShowTrust && tracker.GetHint().ShowInterest, "只缺性興味應只顯示一行。");
+            heroine.SetInterest(15);
+            Expect(tracker.GetHint().Kind == MissionHintKind.Ready && missions.CanIssue(1) && !missions.IsIssued(1),
+                "兩項達標只提示可以發放，不自動發放。");
+            Expect(missions.TryIssue(1), "第二輪應可發放。");
+            tracker.UpdateProgress(f.Day, 3);
+            Expect(TrackerIDs(tracker) == "B" && tracker.GetHint().Kind == MissionHintKind.None, "同日發放應立即切回任務。");
+            quests.TryRecordAction("B");
+            quests.TryMarkRewarded("B");
+            tracker.UpdateProgress(f.Day, 3);
+            protagonist.SetStickerCount(9);
+            Expect(tracker.GetHint().Kind == MissionHintKind.None, "貼紙不足時不可提示兌換或重發。");
+            protagonist.SetStickerCount(10);
+            Expect(tracker.GetHint().Kind == MissionHintKind.RewardReady, "最後一輪仍應保留兌換提示。");
+            protagonist.SetRewardLevel(2);
+            Expect(tracker.GetHint().Kind == MissionHintKind.None, "空的後續任務單不應顯示提示。");
+            protagonist.SetRewardLevel(3);
+            Expect(tracker.GetHint().Kind == MissionHintKind.None, "沒有後續任務單時應隱藏。");
+        }
     }
 
     private static void CheckTrackerSelection()

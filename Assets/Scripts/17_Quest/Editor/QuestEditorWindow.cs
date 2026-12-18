@@ -16,6 +16,8 @@ public sealed class QuestEditorWindow : EditorWindow
     private bool _hasPendingSelection;
     [SerializeField] private string _search = "";
     [SerializeField] private bool _showDatabase;
+    [SerializeField] private bool _showStageRequirements;
+    private Vector2 _stageScroll;
     private readonly List<QuestDefinition> _allTasks = new List<QuestDefinition>();
     private Vector2 _listScroll;
     private Vector2 _detailScroll;
@@ -200,6 +202,7 @@ public sealed class QuestEditorWindow : EditorWindow
         if (error != null) EditorGUILayout.HelpBox(error, MessageType.Warning);
         if (!string.IsNullOrEmpty(_membershipMessage))
             EditorGUILayout.HelpBox(_membershipMessage, _membershipMessageType);
+        DrawStageRequirements();
         _showDatabase = EditorGUILayout.Foldout(_showDatabase, "資料庫任務清單（領獎順序／加入／移出 SO）", true);
         if (!_showDatabase) return;
         using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
@@ -212,6 +215,118 @@ public sealed class QuestEditorWindow : EditorWindow
             if (serialized.ApplyModifiedProperties()) AssetDatabase.SaveAssetIfDirty(_database);
         }
         EditorGUILayout.LabelField("領獎依此清單由上往下找第一筆已完成、未領取的任務。移出只解除引用；資料庫需指定到 GameStatusService。", EditorStyles.wordWrappedMiniLabel);
+    }
+
+    private void DrawStageRequirements()
+    {
+        _showStageRequirements = EditorGUILayout.Foldout(_showStageRequirements, "好寶寶任務單 Mission（門檻／整輪發放）", true);
+        string error = _database.GetStageConfigurationError();
+        if (error != null) EditorGUILayout.HelpBox(error, MessageType.Warning);
+        if (!_showStageRequirements) return;
+
+        using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+        using (var serialized = new SerializedObject(_database))
+        {
+            serialized.Update();
+            var heroineID = serialized.FindProperty(nameof(QuestDatabase.HeroineID));
+            heroineID.stringValue = EditorGUILayout.TextField("女主角 ID", heroineID.stringValue);
+            EditorGUILayout.LabelField("RewardLevel 0 為第一輪，1 為第二輪。Trust 與 Interest 需同時達標，填 0 表示不限制。展開每輪可指定 Quest。", EditorStyles.wordWrappedMiniLabel);
+            var rows = serialized.FindProperty(nameof(QuestDatabase.StageRequirements));
+            using (var scroll = new EditorGUILayout.ScrollViewScope(_stageScroll, GUILayout.MaxHeight(230)))
+            {
+                _stageScroll = scroll.scrollPosition;
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    GUILayout.Label("Mission", EditorStyles.boldLabel, GUILayout.Width(135));
+                    GUILayout.Label("RewardLevel", EditorStyles.boldLabel, GUILayout.Width(120));
+                    GUILayout.Label("所需信任度 Trust", EditorStyles.boldLabel, GUILayout.Width(150));
+                    GUILayout.Label("所需性興味 Interest", EditorStyles.boldLabel, GUILayout.Width(150));
+                }
+                for (int i = 0; i < rows.arraySize; i++)
+                {
+                    var row = rows.GetArrayElementAtIndex(i);
+                    var quests = row.FindPropertyRelative(nameof(QuestStageRequirement.Quests));
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        using (new EditorGUILayout.VerticalScope(GUILayout.Width(135)))
+                            row.isExpanded = EditorGUILayout.Foldout(row.isExpanded,
+                                quests.arraySize == 0 ? "未指定，暫停發放" : $"{quests.arraySize} 個 Quest", true);
+                        EditorGUILayout.PropertyField(row.FindPropertyRelative(nameof(QuestStageRequirement.RewardLevel)),
+                            GUIContent.none, GUILayout.Width(120));
+                        EditorGUILayout.PropertyField(row.FindPropertyRelative(nameof(QuestStageRequirement.RequiredTrust)),
+                            GUIContent.none, GUILayout.Width(150));
+                        EditorGUILayout.PropertyField(row.FindPropertyRelative(nameof(QuestStageRequirement.RequiredInterest)),
+                            GUIContent.none, GUILayout.Width(150));
+                        if (GUILayout.Button("移除", GUILayout.Width(55)))
+                        {
+                            rows.DeleteArrayElementAtIndex(i);
+                            break;
+                        }
+                    }
+                    if (row.isExpanded) DrawMissionQuests(quests);
+                }
+            }
+            if (GUILayout.Button("新增 Mission", GUILayout.Width(120)))
+            {
+                var used = new HashSet<int>();
+                for (int i = 0; i < rows.arraySize; i++)
+                    used.Add(rows.GetArrayElementAtIndex(i).FindPropertyRelative(nameof(QuestStageRequirement.RewardLevel)).intValue);
+                int level = 0;
+                while (used.Contains(level)) level++;
+                rows.arraySize++;
+                var row = rows.GetArrayElementAtIndex(rows.arraySize - 1);
+                row.FindPropertyRelative(nameof(QuestStageRequirement.RewardLevel)).intValue = level;
+                row.FindPropertyRelative(nameof(QuestStageRequirement.RequiredTrust)).intValue = 0;
+                row.FindPropertyRelative(nameof(QuestStageRequirement.RequiredInterest)).intValue = 0;
+                row.FindPropertyRelative(nameof(QuestStageRequirement.Quests)).ClearArray();
+                row.isExpanded = true;
+                _stageScroll.y = float.MaxValue;
+            }
+            if (serialized.ApplyModifiedProperties()) AssetDatabase.SaveAssetIfDirty(_database);
+        }
+    }
+
+    private void DrawMissionQuests(SerializedProperty quests)
+    {
+        using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+        {
+            for (int i = 0; i < quests.arraySize; i++)
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    var item = quests.GetArrayElementAtIndex(i);
+                    EditorGUILayout.PropertyField(item, new GUIContent($"Quest {i + 1}"));
+                    if (GUILayout.Button("移出", GUILayout.Width(55)))
+                    {
+                        item.objectReferenceValue = null;
+                        quests.DeleteArrayElementAtIndex(i);
+                        break;
+                    }
+                }
+            }
+            // 只列出尚未分配的任務。直接拖入的引用另由資料庫驗證。
+            var available = new List<QuestDefinition>();
+            var labels = new List<string> { "從任務總表加入 Quest…" };
+            if (_database.Tasks != null)
+                foreach (var task in _database.Tasks)
+                {
+                    if (task == null || task.InitiallyActive ||
+                        _database.StageRequirements.Exists(row => row?.Quests?.Contains(task) == true)) continue;
+                    available.Add(task);
+                    labels.Add(task.name);
+                }
+            if (available.Count == 0)
+            {
+                EditorGUILayout.LabelField("總表中沒有可加入的 Quest。請確認任務尚未分配，且未勾選初始啟動。", EditorStyles.wordWrappedMiniLabel);
+                return;
+            }
+            int selected = EditorGUILayout.Popup(0, labels.ToArray());
+            if (selected > 0)
+            {
+                quests.arraySize++;
+                quests.GetArrayElementAtIndex(quests.arraySize - 1).objectReferenceValue = available[selected - 1];
+            }
+        }
     }
 
     private void DrawTaskList()

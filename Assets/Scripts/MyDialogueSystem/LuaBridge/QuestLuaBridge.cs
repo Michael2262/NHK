@@ -2,7 +2,7 @@ using UnityEngine;
 using PixelCrushers.DialogueSystem;
 
 /// <summary>
-/// 將 Quest 查詢提供給 Dialogue Conditions，啟停、成功計次與領獎提供給 Script。
+/// 提供整張 Mission 的資格、發放與單項 Quest 的查詢、啟停、計次和領獎。
 /// 掛在 GameStatusService 同一個常駐 GameObject，整個遊戲保留一份。
 /// </summary>
 [DisallowMultipleComponent]
@@ -19,6 +19,12 @@ public sealed class QuestLuaBridge : MonoBehaviour
                 Debug.LogWarning("[QuestLuaBridge] 已有啟用中的 Quest Lua Bridge，略過重複註冊；請只保留一份常駐元件。", this);
             return;
         }
+        Lua.RegisterFunction(nameof(MissionCanIssue), this,
+            SymbolExtensions.GetMethodInfo(() => MissionCanIssue(0d)));
+        Lua.RegisterFunction(nameof(MissionIsIssued), this,
+            SymbolExtensions.GetMethodInfo(() => MissionIsIssued(0d)));
+        Lua.RegisterFunction(nameof(MissionIssue), this,
+            SymbolExtensions.GetMethodInfo(() => MissionIssue(0d)));
         Lua.RegisterFunction(nameof(QuestIsActive), this,
             SymbolExtensions.GetMethodInfo(() => QuestIsActive(string.Empty)));
         Lua.RegisterFunction(nameof(QuestIsCompleted), this,
@@ -44,6 +50,9 @@ public sealed class QuestLuaBridge : MonoBehaviour
     {
         // 未取得註冊權的重複場景物件，不得解除常駐 Bridge 的函式。
         if (_registeredBridge != this) return;
+        Lua.UnregisterFunction(nameof(MissionCanIssue));
+        Lua.UnregisterFunction(nameof(MissionIsIssued));
+        Lua.UnregisterFunction(nameof(MissionIssue));
         Lua.UnregisterFunction(nameof(QuestIsActive));
         Lua.UnregisterFunction(nameof(QuestIsCompleted));
         Lua.UnregisterFunction(nameof(QuestCanClaim));
@@ -54,6 +63,26 @@ public sealed class QuestLuaBridge : MonoBehaviour
         Lua.UnregisterFunction(nameof(QuestClaimNextReward));
         Lua.UnregisterFunction(nameof(QuestClaimReward));
         _registeredBridge = null;
+    }
+
+    private static bool IsValidLevel(double level)
+        => level >= ProtagonistStatusModel.RewardLevelMin && level <= ProtagonistStatusModel.RewardLevelMax
+            && level == System.Math.Truncate(level);
+
+    /// <summary>Condition：MissionCanIssue(1) 查第二輪是否可發放，不改變進度。</summary>
+    public bool MissionCanIssue(double level)
+        => IsValidLevel(level) && GameStatusService.Instance?.Missions?.CanIssue((int)level) == true;
+
+    /// <summary>Condition：MissionIsIssued(1) 查本存檔是否曾發放第二輪。</summary>
+    public bool MissionIsIssued(double level)
+        => IsValidLevel(level) && GameStatusService.Instance?.Missions?.IsIssued((int)level) == true;
+
+    /// <summary>Script：MissionIssue(1) 重新確認門檻後整輪發放，不改變貼紙或獎勵階段。</summary>
+    public bool MissionIssue(double level)
+    {
+        if (IsValidLevel(level) && GameStatusService.Instance?.Missions?.TryIssue((int)level) == true) return true;
+        Debug.LogWarning($"[QuestLuaBridge] 無法發放 Mission（RewardLevel {level}），請檢查階段、門檻、任務清單與發放紀錄。", this);
+        return false;
     }
 
     /// <summary>Condition：QuestIsActive("Quest_ID")。未知 ID 或尚未初始化時為 false。</summary>

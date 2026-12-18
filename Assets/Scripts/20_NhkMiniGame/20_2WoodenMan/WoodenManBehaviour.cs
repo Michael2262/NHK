@@ -53,12 +53,15 @@ public sealed class WoodenManBehaviour : MonoBehaviour
     [Tooltip("預設開啟。關閉後仍接受操作、增加 Awake、觸發預告與滿值事件；但預告結束時即使抽中回頭，也會返回安全並進入冷卻。\n" +
         "可在遊玩中切換，依預告結束當下的設定判定。已開始的注視不會強制解除；此開關不等於 Pause。")]
     [SerializeField] private bool canTriggerLooking = true;
+    [Tooltip("注視期間每次脈衝到達時，若尚未停手，角色 Awake 增加此數值。")]
     [SerializeField, Min(0.01f)] private float lookingIncrease = 10f;
     [SerializeField, Min(0.01f)] private float warningSeconds = 0.8f;
+    [Tooltip("從進入注視或最近一次 NotifyAction 起算。到期後自動停手並解除注視。NotifyIdle 可提前停手，保留原本的解除時間。")]
     [SerializeField, Min(0.01f)] private float idleSeconds = 4f;
-    [Tooltip("進入注視時立即觸發演出，但在此秒數內忽略操作通知：不增加 Awake、不補算操作，也不延長停手倒數。\n" +
-        "停手解除倒數仍從注視開始計算。寬限跟隨 Time.timeScale，Pause 時保留剩餘時間；0 表示立即接受判定。")]
+    [Tooltip("進入注視後先等待此秒數，再開始計算第一個脈衝間隔。寬限內仍記錄操作與停手，操作會重設解除倒數，但不增加 Awake。")]
     [SerializeField, Min(0f)] private float lookingGraceSeconds = 0.5f;
+    [Tooltip("寬限結束後每隔此秒數判定一次。停手時略過該次，恢復操作不重排節拍。脈衝不延長注視，Pause 與 Time.timeScale 會影響倒數。")]
+    [SerializeField, Min(0.01f)] private float lookingPulseInterval = 0.5f;
     [Tooltip("預告結束時（不論是否進入注視）開始冷卻；注視解除時重新起算。\n" +
         "冷卻期間不觸發新預告，但操作仍照常判定 Awake 增加與滿值。\n" +
         "倒數跟隨 Time.timeScale，Pause 時保留剩餘時間。0 表示取消結束後的冷卻，預告期間仍不重複觸發。")]
@@ -103,6 +106,7 @@ public sealed class WoodenManBehaviour : MonoBehaviour
     public bool IsAcceptingAction => isActiveAndEnabled && !starting && Time.timeScale > 0f
         && model != null && model.CanAcceptAction(Time.timeAsDouble);
     public bool IsPaused => model != null && model.IsPaused;
+    public bool IsIdle => model?.IsIdle ?? true;
     public bool CanTriggerLooking => canTriggerLooking;
     public WoodenManModel.PlayState CurrentState => model?.State ?? WoodenManModel.PlayState.Inactive;
     public float Awareness => heroine?.Awake ?? 0f;
@@ -183,7 +187,8 @@ public sealed class WoodenManBehaviour : MonoBehaviour
             HeroineStatusModel source = heroine;
             var next = new WoodenManModel(MaxAwareness, lookingIncrease, warningSeconds, idleSeconds, definitions,
                 () => source.Awake, source.AddAwake, warningCooldownSeconds: warningCooldownSeconds,
-                lookingGraceSeconds: lookingGraceSeconds, forcedLookingCountdown: forcedLookingCountdown);
+                lookingGraceSeconds: lookingGraceSeconds, forcedLookingCountdown: forcedLookingCountdown,
+                lookingPulseInterval: lookingPulseInterval);
             next.CanTriggerLooking = canTriggerLooking;
 
             StageSettings[] selected = GetStageSettings();
@@ -222,13 +227,21 @@ public sealed class WoodenManBehaviour : MonoBehaviour
         if (model != null) model.CanTriggerLooking = allowed;
     }
 
-    /// <summary>由按鈕或場景計時器通知一次；停手只需停止呼叫，元件仍需保持啟用。</summary>
+    /// <summary>通知一次操作。注視中只恢復操作並重設解除倒數，Awake 由固定脈衝增加。</summary>
     public void NotifyAction()
     {
         if (!isActiveAndEnabled || starting || Time.timeScale <= 0f) return;
         RefreshBinding();
         if (model != null) model.CanTriggerLooking = canTriggerLooking;
         model?.NotifyAction(Time.timeAsDouble);
+    }
+
+    /// <summary>供 UnityEvent 立即標記停手，保留預告、注視與原定的解除時間。</summary>
+    public void NotifyIdle()
+    {
+        if (!isActiveAndEnabled || Time.timeScale <= 0f) return;
+        RefreshBinding();
+        model?.NotifyIdle();
     }
 
     /// <summary>同時變更角色與 Behaviour ID，並停止本局；不修改新舊角色 Awake，需由場景重新啟動。</summary>
@@ -251,7 +264,8 @@ public sealed class WoodenManBehaviour : MonoBehaviour
             if (string.IsNullOrWhiteSpace(heroineID) || heroineID != heroineID.Trim())
                 return "角色／Behaviour ID 不可空白或含前後空格。";
             WoodenManModel.ValidateSettings(MaxAwareness, lookingIncrease, warningSeconds, idleSeconds,
-                BuildDefinitions(), warningCooldownSeconds, lookingGraceSeconds, forcedLookingCountdown);
+                BuildDefinitions(), warningCooldownSeconds, lookingGraceSeconds, forcedLookingCountdown,
+                lookingPulseInterval);
             return null;
         }
         catch (ArgumentException exception) { return exception.Message; }

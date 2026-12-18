@@ -41,11 +41,11 @@ namespace WoodenManModelVerification
 
         private static Model Create(float maximum, float looking, float warningSeconds, float idleSeconds,
             IReadOnlyList<Model.Stage> stages, Func<double> random = null, AwakeSource source = null,
-            float cooldown = 1f, float grace = 0.5f, int countdown = 10)
+            float cooldown = 1f, float grace = 0.5f, int countdown = 10, float pulse = 0.5f)
         {
             source = source ?? new AwakeSource { Maximum = maximum };
             var model = new Model(maximum, looking, warningSeconds, idleSeconds, stages,
-                () => source.Value, source.Add, random, cooldown, grace, countdown);
+                () => source.Value, source.Add, random, cooldown, grace, countdown, pulse);
             Sources.Add(model, source);
             source.Changed += model.SynchronizeAwareness;
             return model;
@@ -102,8 +102,13 @@ namespace WoodenManModelVerification
                 Check(m.GetWarningRemaining(0.5d) == 0.5d, "相同遊戲時間不應推進倒數。");
                 m.Tick(1d);
                 m.NotifyAction(2d);
+                m.Tick(2d);
+                m.Tick(2.5d);
+                m.NotifyIdle();
+                m.Tick(3.5d);
                 m.NotifyAction(4d);
                 Check(m.Awareness == 20f && m.GetIdleRemaining(4d) == 4d, "注視加值或延長倒數錯誤。");
+                m.NotifyIdle();
                 m.Tick(7.99d);
                 Check(m.State == Model.PlayState.Looking, "停手尚未滿時提早解除。");
                 m.Tick(8d);
@@ -167,7 +172,7 @@ namespace WoodenManModelVerification
                     PrepareAndStart(m, scenario == 0 ? 95f : 90f);
                     m.NotifyAction(0d);
                     if (scenario == 1) m.NotifyAction(0.5d);
-                    if (scenario == 2) { m.Tick(1d); m.NotifyAction(1.5d); }
+                    if (scenario == 2) { m.Tick(1d); m.Tick(2d); }
                     m.NotifyAction(2d);
                     m.Tick(100d);
                     Check(m.Awareness == 100f && m.State == Model.PlayState.Full && fullEvents == 1 && !m.IsRunning,
@@ -461,15 +466,20 @@ namespace WoodenManModelVerification
                 m.NotifyAction(0d);
                 m.Tick(1d);
                 m.NotifyAction(2d);
-                m.Pause(3.5d);
+                m.Tick(2d);
+                m.Pause(2.25d);
                 m.Tick(100d);
                 m.NotifyAction(100d);
-                Check(m.GetIdleRemaining(100d) == 2.5d && m.Awareness == 10f, "暫停未保留注視倒數。");
+                Check(m.GetIdleRemaining(100d) == 3.75d && m.Awareness == 10f, "暫停未保留注視倒數。");
                 m.Start(100d);
-                Check(looking == 1 && m.GetIdleRemaining(100d) == 2.5d, "接續重播注視或重設時間。");
-                m.NotifyAction(101d);
-                Check(m.Awareness == 20f && m.GetIdleRemaining(101d) == 4d, "新操作未延長停手倒數。");
-                m.Tick(105d);
+                Check(looking == 1 && m.GetIdleRemaining(100d) == 3.75d, "接續重播注視或重設時間。");
+                m.NotifyAction(100.125d);
+                m.Tick(100.249d);
+                Check(m.Awareness == 10f && m.GetIdleRemaining(100.125d) == 4d, "接續後操作應只延長解除倒數。");
+                m.Tick(100.25d);
+                Check(m.Awareness == 20f, "接續應保留下一次脈衝的剩餘時間。");
+                m.NotifyIdle();
+                m.Tick(104.125d);
                 Check(m.State == Model.PlayState.Safe && m.Awareness == 20f, "接續後未正常解除檢查。");
             });
 
@@ -623,13 +633,15 @@ namespace WoodenManModelVerification
                 foreach (float idle in new[] { 0.25f, 4f })
                 {
                     var m = Create(140f, 10f, 1f, idle,
-                        new[] { new Model.Stage("測試", 0f, 1f, 1f, 1f, 1f) }, grace: 0f);
+                        new[] { new Model.Stage("測試", 0f, 1f, 1f, 1f, 1f) }, grace: 0f, pulse: 0.125f);
                     int warnings = 0;
                     m.OnStateEntered += state => { if (state == Model.PlayState.Warning) warnings++; };
                     m.Start(0d);
                     m.NotifyAction(0d);
                     m.Tick(1d);
                     m.NotifyAction(1.125d);
+                    m.Tick(1.125d);
+                    m.NotifyIdle();
                     Check(m.State == Model.PlayState.Looking && m.Awareness == 11f,
                         "預告結束後的冷卻不應阻擋注視加值。");
                     double endedAt = 1.125d + idle;
@@ -786,6 +798,7 @@ namespace WoodenManModelVerification
                 Check(m.State == Model.PlayState.Looking && m.GetIdleRemaining(1d) == 4d && m.Awareness == 0f,
                     "關閉觸發權限不應解除已開始的注視或改值。");
                 m.NotifyAction(2d);
+                m.Tick(2d);
                 Check(m.State == Model.PlayState.Looking && m.Awareness == 10f && m.GetIdleRemaining(2d) == 4d,
                     "已開始的注視應維持原本加值與倒數規則。");
                 m.Tick(6d);
@@ -817,7 +830,7 @@ namespace WoodenManModelVerification
                 Check(!m.CanTriggerLooking && m.IsRunning && m.State == Model.PlayState.Safe,
                     "開始新一輪不應擅自開啟注視權限。");
             });
-            test("預設寬限半秒，立即演出但忽略操作，不延長停手倒數", () =>
+            test("預設寬限半秒，操作僅更新停手與解除倒數，寬限結束再等一個間隔才判定", () =>
             {
                 var m = Make();
                 int looking = 0;
@@ -830,18 +843,22 @@ namespace WoodenManModelVerification
                 };
                 m.Start(0d);
                 m.NotifyAction(0d);
-                m.NotifyAction(1d); // 操作先推進至 Looking，同一次操作也必須受寬限保護。
+                m.NotifyAction(1d);
+                m.NotifyIdle();
                 m.NotifyAction(1.25d);
+                Check(!m.IsIdle && m.GetIdleRemaining(1.25d) == 4d, "寬限內仍須記錄操作並更新解除時間。");
                 m.NotifyAction(1.499d);
                 Check(looking == 1 && m.State == Model.PlayState.Looking && m.IsRunning,
                     "寬限不應延遲注視演出或停止狀態推進。");
-                Check(Sources[m].Writes == 0 && m.GetIdleRemaining(1.25d) == 3.75d,
-                    "寬限內不應寫入 Awake 或延長停手倒數。");
+                Check(Sources[m].Writes == 0, "寬限內不應寫入 Awake。");
                 Check(m.CanAcceptAction(1.5d), "寬限邊界應恢復判定。");
                 m.NotifyAction(1.5d);
                 m.NotifyAction(1.75d);
-                Check(m.Awareness == 20f && Sources[m].Writes == 2 && m.GetIdleRemaining(1.75d) == 4d,
-                    "不應補算忽略的操作，後續操作也不應重新啟動寬限。");
+                m.Tick(1.999d);
+                Check(m.Awareness == 0f && m.GetIdleRemaining(1.75d) == 4d, "操作不應直接增加 Awake。");
+                m.Tick(2d); m.Tick(2d);
+                Check(m.Awareness == 10f && Sources[m].Writes == 1 && m.GetIdleRemaining(2d) == 3.75d,
+                    "脈衝應只發生一次且不延長注視。");
             });
 
             test("寬限可設零或自訂秒數，並拒絕無效值", () =>
@@ -859,7 +876,10 @@ namespace WoodenManModelVerification
                         Check(m.Awareness == 0f, "自訂寬限提早接受操作。");
                     }
                     m.NotifyAction(1d + grace);
-                    Check(m.Awareness == 10f, "零秒或自訂寬限結束時未接受操作。");
+                    m.Tick(1d + grace);
+                    Check(m.Awareness == 0f, "寬限結束當下不應提早觸發脈衝。");
+                    m.Tick(1.5d + grace);
+                    Check(m.Awareness == 10f, "零秒或自訂寬限後應等待一個間隔。");
                 }
                 foreach (float invalid in new[] { -1f, float.NaN, float.PositiveInfinity })
                     ExpectInvalid(() => Model.ValidateSettings(100f, 10f, 1f, 4f, stages,
@@ -880,11 +900,14 @@ namespace WoodenManModelVerification
                     "暫停未保留寬限剩餘時間。");
                 m.Start(100d);
                 m.Start(100.125d);
-                m.NotifyAction(100.249d);
+                m.Tick(100.249d);
                 Check(m.Awareness == 0f && looking == 1 && m.GetIdleRemaining(100d) == 3.75d,
                     "接續不應重播注視、重設倒數或提早接受判定。");
                 m.NotifyAction(100.25d);
-                Check(m.Awareness == 10f, "接續後應在剩餘寬限結束時恢復判定。");
+                m.Tick(100.749d);
+                Check(m.Awareness == 0f, "接續後脈衝提早發生。");
+                m.Tick(100.75d);
+                Check(m.Awareness == 10f, "接續後應保留剩餘寬限與完整脈衝間隔。");
             });
 
             test("注視事件內暫停也保留完整寬限，停止或滿值清除寬限", () =>
@@ -912,7 +935,7 @@ namespace WoodenManModelVerification
                 fullModel.NotifyAction(1.25d);
                 Check(full == 1 && fullModel.State == Model.PlayState.Full
                     && fullModel.GetLookingGraceRemaining(1.25d) == 0d && !fullModel.CanAcceptAction(2d),
-                    "寬限只忽略操作，外部 Awake 滿值仍應停止並清除寬限。");
+                    "外部 Awake 滿值仍應停止並清除寬限。");
             });
 
             test("停手倒數短於寬限仍能解除注視，下一次注視重新起算寬限", () =>
@@ -922,7 +945,7 @@ namespace WoodenManModelVerification
                 m.Start(0d);
                 m.NotifyAction(0d);
                 m.Tick(1d);
-                m.NotifyAction(1.125d);
+                m.NotifyIdle();
                 m.Tick(1.25d);
                 Check(m.State == Model.PlayState.Safe && m.GetLookingGraceRemaining(1.25d) == 0d,
                     "寬限不應延長注視，解除時也應清除寬限。");
@@ -943,7 +966,10 @@ namespace WoodenManModelVerification
                 Check(m.GetLookingGraceRemaining(10d) == 0.5d && m.Awareness == 0f,
                     "延遲更新或凍結遊戲時間不應吃掉寬限。");
                 m.NotifyAction(10.5d);
-                Check(m.Awareness == 10f, "實際注視半秒後應恢復判定。");
+                m.Tick(10.999d);
+                Check(m.Awareness == 0f, "脈衝不應使用原本預定的注視時間。");
+                m.Tick(11d);
+                Check(m.Awareness == 10f, "實際注視後應等待寬限與一個間隔。");
             });
             test("預設連續十次未中後，第十一次預告結束必定注視並重設", () =>
             {
@@ -1065,6 +1091,106 @@ namespace WoodenManModelVerification
                 Sources[m].Set(20f); m.Start(4d);
                 Check(m.State == Model.PlayState.Safe && m.ForcedLookingRemaining == 2 && m.Awareness == 20f,
                     "新一輪應重設次數且不修改 Awake。");
+            });
+            test("預告期間先停手會保留到注視，重新操作只等原定的下一拍", () =>
+            {
+                var m = Make();
+                m.Start(0d);
+                Check(m.IsIdle, "開始時應為停手狀態。");
+                m.NotifyAction(0d);
+                Check(!m.IsIdle && m.State == Model.PlayState.Warning, "操作應取消停手。");
+                m.NotifyIdle();
+                m.Tick(1d);
+                m.Tick(2d);
+                m.Tick(2.5d);
+                Check(m.IsIdle && m.State == Model.PlayState.Looking && Sources[m].Writes == 0,
+                    "提早停手應保留到注視並略過脈衝。");
+                m.NotifyAction(2.875d);
+                m.Tick(2.999d);
+                Check(!m.IsIdle && m.Awareness == 0f, "重新操作不應立刻加值。");
+                m.Tick(3d);
+                Check(m.Awareness == 10f && m.GetIdleRemaining(3d) == 3.875d,
+                    "重新操作應沿用原來的脈衝時刻，且脈衝不可重設解除倒數。");
+            });
+
+            test("頻繁通知不重排自訂脈衝，停手不改解除時間，逾期的停手脈衝不補發", () =>
+            {
+                var m = Create(100f, 10f, 1f, 4f,
+                    new[] { new Model.Stage("測試", 0f, 0f, 1f, 1f, 1f) }, grace: 0.25f, pulse: 0.25f);
+                m.Start(0d); m.NotifyAction(0d); m.Tick(1d);
+                for (int i = 1; i <= 7; i++)
+                {
+                    double now = 1d + i * 0.125d;
+                    m.NotifyAction(now); m.NotifyAction(now); m.Tick(now);
+                }
+                Check(m.Awareness == 20f && Sources[m].Writes == 2, "頻繁操作不應加速或延後脈衝。");
+                m.NotifyIdle(); m.NotifyIdle();
+                Check(m.IsIdle && m.GetIdleRemaining(2d) == 3.875d, "手動停手不可改動解除期限。");
+                m.NotifyAction(2.625d); m.Tick(2.625d);
+                Check(m.Awareness == 20f, "不可補發停手期間略過的脈衝。");
+                m.Tick(2.75d);
+                Check(m.Awareness == 30f, "下一拍未恢復加值。");
+                m.NotifyIdle();
+                m.Tick(6.624d);
+                Check(m.State == Model.PlayState.Looking && m.Awareness == 30f, "停手不應提前解除或繼續加值。");
+                m.Tick(6.625d);
+                Check(m.IsIdle && m.State == Model.PlayState.Safe, "原定期限應照常解除。");
+            });
+
+            test("沒有手動停手時持續按節拍加值，解除與脈衝同時到期先解除", () =>
+            {
+                var m = Make(normalChance: 1f);
+                m.Start(0d); m.NotifyAction(0d); m.Tick(1d);
+                m.Tick(2.125d); m.Tick(3.125d); m.Tick(4.5d);
+                Check(m.Awareness == 61f && !m.IsIdle && m.GetIdleRemaining(4.5d) == 0.5d,
+                    "延遲更新時應按原節拍結算，脈衝不延長注視。");
+                m.Tick(5d); m.Tick(6d);
+                Check(m.State == Model.PlayState.Safe && m.IsIdle && m.Awareness == 61f,
+                    "自動解除應標記停手，不得額外加值。");
+                m.NotifyAction(6d);
+                Check(!m.IsIdle && m.Awareness == 62f && m.State == Model.PlayState.Warning,
+                    "解除後應恢復平常操作與抽選。");
+            });
+
+            test("脈衝觸發跨階與滿值，滿值後停止本輪剩餘脈衝", () =>
+            {
+                var m = Create(25f, 10f, 1f, 4f, new[] {
+                    new Model.Stage("低", 0f, 0f, 1f, 1f, 1f),
+                    new Model.Stage("高", 15f, 0f, 1f, 1f, 1f)
+                });
+                var log = new List<string>();
+                m.OnStageEntered += index => log.Add(m.StageName);
+                m.OnStateEntered += state => { if (state == Model.PlayState.Full) log.Add("滿"); };
+                m.Start(0d); m.NotifyAction(0d); m.Tick(1d);
+                m.Tick(4d); m.Tick(5d);
+                Check(m.State == Model.PlayState.Full && m.IsIdle && m.Awareness == 25f
+                    && Sources[m].Writes == 3 && string.Join(",", log) == "低,高,滿",
+                    "脈衝應使用正式 Awake，達上限後不再寫入或重複派送。");
+            });
+
+            test("事件回呼可以停手或停止，不繼續派送同幀剩餘脈衝", () =>
+            {
+                foreach (bool stop in new[] { false, true })
+                {
+                    var m = Make();
+                    m.OnAwarenessChanged += value =>
+                    {
+                        if (value != 10f) return;
+                        if (stop) m.Stop(); else m.NotifyIdle();
+                    };
+                    m.Start(0d); m.NotifyAction(0d); m.Tick(1d); m.Tick(3.25d); m.Tick(4d);
+                    Check(m.IsIdle && m.Awareness == 10f && Sources[m].Writes == 1
+                        && m.State == (stop ? Model.PlayState.Inactive : Model.PlayState.Looking),
+                        "回呼改變狀態後不可繼續舊脈衝。");
+                }
+            });
+
+            test("脈衝間隔拒絕零、負值和非有限值", () =>
+            {
+                var stages = new[] { new Model.Stage("測試", 0f, 0f, 1f, 1f, 1f) };
+                foreach (float invalid in new[] { 0f, -1f, float.NaN, float.PositiveInfinity })
+                    ExpectInvalid(() => Model.ValidateSettings(100f, 10f, 1f, 4f, stages,
+                        lookingPulseInterval: invalid));
             });
             return results.ToArray();
         }

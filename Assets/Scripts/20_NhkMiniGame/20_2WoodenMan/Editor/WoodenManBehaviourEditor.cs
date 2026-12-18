@@ -12,8 +12,8 @@ public sealed class WoodenManBehaviourEditor : Editor
         serializedObject.Update();
         using (new EditorGUI.DisabledScope(true)) Draw("m_Script", "腳本");
         EditorGUILayout.HelpBox("場景以 StartGame() 開始／接續，以 Pause() 暫停，以 Stop() 結束本輪。\n" +
-            "三種控制都不修改角色 Awake；以 NotifyAction() 通知操作才會依規則增加 Awake。\n" +
-            "預告與停手倒數跟隨 Time.timeScale；停手只停止操作通知，請保持此元件啟用。\n" +
+            "NotifyAction() 通知操作，NotifyIdle() 立即停手。預告時停手會保留到注視開始。\n" +
+            "注視中由固定脈衝增加 Awake，停手時略過。操作會重設解除倒數，所有倒數跟隨 Time.timeScale。\n" +
             "Pause 保留狀態與剩餘時間，接續不重播演出；外部 Awake 變更延至接續時判定。\n" +
             "Stop、停用、換角或讀檔會清除本輪，之後需重新呼叫 StartGame。", MessageType.Info);
 
@@ -29,6 +29,7 @@ public sealed class WoodenManBehaviourEditor : Editor
             Draw("warningSeconds", "預告時間（秒）");
             Draw("idleSeconds", "停手解除時間（秒）");
             Draw("lookingGraceSeconds", "注視時寬限時間（秒）");
+            Draw("lookingPulseInterval", "注視脈衝間隔（秒）");
             Draw("warningCooldownSeconds", "預告冷卻時間（秒）");
             Draw("forcedLookingCountdown", "強制注視倒數（次）");
 
@@ -63,7 +64,8 @@ public sealed class WoodenManBehaviourEditor : Editor
         Heading("⑤ 執行狀態資訊（唯讀）");
         using (new EditorGUI.DisabledScope(true))
         {
-            EditorGUILayout.Toggle("是否接受判定", behaviour.IsAcceptingAction);
+            EditorGUILayout.Toggle(new GUIContent("是否接受判定", "寬限內暫不判定 Awake，仍會記錄操作和停手。"), behaviour.IsAcceptingAction);
+            EditorGUILayout.Toggle(new GUIContent("是否停手", "停手時略過注視脈衝，下一次 NotifyAction 會恢復操作。"), behaviour.IsIdle);
             EditorGUILayout.Toggle("是否暫停", behaviour.IsPaused);
             EditorGUILayout.Toggle(new GUIContent("是否能觸發注視",
                 "目前的注視觸發權限，與是否接受判定不同。關閉時預告仍會發生，但結束後不會進入注視；已開始的注視不受影響。"),

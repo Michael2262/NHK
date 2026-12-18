@@ -5,7 +5,7 @@ using PixelCrushers;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>生成任務追蹤項目；同日保留已顯示名單，換日、讀檔或手動刷新才重新挑選。</summary>
+/// <summary>共用任務追蹤面板。在任務清單與兌換、下一輪 Mission 提示之間切換。</summary>
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(-800)]
 [AddComponentMenu("NHK/Quest/Quest Tracker UI")]
@@ -21,6 +21,8 @@ public sealed class QuestTrackerUI : MonoBehaviour
 
     [Header("生成設定")]
     [SerializeField] private QuestTrackerItemUI itemPrefab;
+    [Tooltip("任務結算後取代清單的提示項目，與 Quest 共用生成容器。")]
+    [SerializeField] private MissionHintItemUI missionHintPrefab;
     [Tooltip("建議使用專用的空容器並掛 Vertical Layout Group。只管理本元件生成的項目。")]
     [SerializeField] private Transform itemContainer;
     [Min(0)] [SerializeField] private int maxVisibleTasks = 3;
@@ -54,6 +56,13 @@ public sealed class QuestTrackerUI : MonoBehaviour
     private readonly Dictionary<string, QuestTrackerItemUI> _items = new Dictionary<string, QuestTrackerItemUI>();
     private GameStatusService _service;
     private QuestModel _quests;
+    private ProtagonistStatusModel _protagonist;
+    private HeroineStatusModel _heroine;
+    private int _lastStickerCount;
+    private int _lastRewardLevel;
+    private MissionHintItemUI _hintItem;
+    private MissionHintKind _displayedHint;
+    private bool _reportedMissingHint;
     private TimeSystemModel _time;
     private ProgressFlagModel _flags;
     private QuestTrackerModel _tracker;
@@ -128,6 +137,7 @@ public sealed class QuestTrackerUI : MonoBehaviour
         UILocalizationManager.languageChanged -= HandleLanguageChanged;
         Unbind();
         ClearItems();
+        if (_hintItem != null) Destroy(_hintItem.gameObject);
     }
 
     private void OnValidate()
@@ -159,7 +169,7 @@ public sealed class QuestTrackerUI : MonoBehaviour
         ApplyPendingUpdates();
     }
 
-    /// <summary>允許顯示目前清單，保留開合狀態；零筆任務仍隱藏。可綁定對話結束事件。</summary>
+    /// <summary>允許顯示目前清單或提示，保留開合狀態。可綁定對話結束事件。</summary>
     public void ShowUI()
     {
         if (!Application.isPlaying || Instance != this) return;
@@ -178,14 +188,14 @@ public sealed class QuestTrackerUI : MonoBehaviour
         ApplyPanelPresentation(false);
     }
 
-    /// <summary>一次允許顯示並展開；仍受零筆隱藏及外層 CanvasGroup 的顯示條件限制。</summary>
+    /// <summary>一次允許顯示並展開，仍受內容及外層 CanvasGroup 的顯示條件限制。</summary>
     public void ShowAndExpandUI()
     {
         ShowUI();
         ExpandPanel();
     }
 
-    /// <summary>展開目前任務面板；不重新挑選任務，也不解除 HideUI，零筆時仍保持隱藏。</summary>
+    /// <summary>展開目前任務面板，不解除 HideUI，無任務且無提示時仍保持隱藏。</summary>
     public void ExpandPanel() => SetExpanded(true);
 
     /// <summary>收合目前任務面板；不重新挑選任務。</summary>
@@ -229,13 +239,20 @@ public sealed class QuestTrackerUI : MonoBehaviour
         }
     }
 
-    private void SetDisplayedItemCount(int count)
+    private void SetDisplayedItemCount(int count, MissionHintKind hint = MissionHintKind.None)
     {
         bool changed = _displayedItemCount != count;
+        bool showingHint = hint != MissionHintKind.None;
+        bool switching = (_displayedHint != MissionHintKind.None) != showingHint
+            || (_displayedHint == MissionHintKind.RewardReady) != (hint == MissionHintKind.RewardReady);
+        // 等待兌換和下一輪提示各自預設收合。直接定位，以免提示在收合動畫中提前露出。
+        // 同一輪的條件與可發放提示互換時，保留玩家手動選擇的開合狀態。
+        bool animate = switching && !showingHint && _displayedItemCount > 0 && count > 0;
+        if ((switching || _displayedItemCount == 0) && count > 0) _isExpanded = !showingHint;
+        _displayedHint = hint;
         _displayedItemCount = count;
-        // 清單變動或刷新時，在同一幀完成排版量測與位置校正，避免收合中的箭頭跳位。
-        // 只有 SetExpanded 主動切換開合時播放動畫；零筆恢復也先定位再顯示。
-        if (changed || _panelSettingsDirty) ApplyPanelPresentation(false);
+        // 提示始終只有一個物件，文字從一行變兩行時仍須重測收合高度。
+        if (changed || switching || showingHint || _panelSettingsDirty) ApplyPanelPresentation(animate);
     }
 
     private void ApplyPanelPresentation(bool animate)
@@ -338,7 +355,14 @@ public sealed class QuestTrackerUI : MonoBehaviour
         _quests = quests;
         _time = time;
         _flags = flags;
-        _tracker = quests != null && time != null ? new QuestTrackerModel(quests) : null;
+        _tracker = quests != null && time != null ? new QuestTrackerModel(quests, service.Missions) : null;
+        _protagonist = service != null ? service.Protagonist : null;
+        if (_protagonist != null)
+        {
+            _protagonist.OnChanged += HandleProtagonistChanged;
+            HandleProtagonistChanged();
+        }
+        BindMissionHeroine(_service);
         if (_service != null) _service.OnGameStatusLoaded += HandleGameStatusLoaded;
         if (_quests != null) _quests.OnChanged += HandleQuestChanged;
         if (_time != null) _time.OnDayPassed += HandleDayPassed;
@@ -349,15 +373,49 @@ public sealed class QuestTrackerUI : MonoBehaviour
 
     private void Unbind()
     {
+        if (_protagonist != null) _protagonist.OnChanged -= HandleProtagonistChanged;
+        _protagonist = null;
         if (!ReferenceEquals(_service, null)) _service.OnGameStatusLoaded -= HandleGameStatusLoaded;
         if (_quests != null) _quests.OnChanged -= HandleQuestChanged;
         if (_time != null) _time.OnDayPassed -= HandleDayPassed;
         if (_flags != null) _flags.OnFlagChanged -= HandleFlagChanged;
         _service = null;
+        BindMissionHeroine(null);
         _quests = null;
         _time = null;
         _flags = null;
         _tracker = null;
+    }
+
+    private void BindMissionHeroine(GameStatusService service)
+    {
+        string id = service != null ? service.Missions?.HeroineID : null;
+        var heroine = string.IsNullOrWhiteSpace(id) ? null : service.GetHeroine(id);
+        if (ReferenceEquals(_heroine, heroine)) return;
+        if (_heroine != null)
+        {
+            _heroine.OnTrustChanged -= HandleRequirementChanged;
+            _heroine.OnInterestChanged -= HandleRequirementChanged;
+        }
+        _heroine = heroine;
+        if (_heroine != null)
+        {
+            _heroine.OnTrustChanged += HandleRequirementChanged;
+            _heroine.OnInterestChanged += HandleRequirementChanged;
+        }
+    }
+
+    private void HandleRequirementChanged(int value)
+    {
+        if (_items.Count == 0) _renderRequested = true;
+    }
+
+    private void HandleProtagonistChanged()
+    {
+        if (_lastRewardLevel == _protagonist.RewardLevel && _lastStickerCount == _protagonist.StickerCount) return;
+        _lastRewardLevel = _protagonist.RewardLevel;
+        _lastStickerCount = _protagonist.StickerCount;
+        _renderRequested = true;
     }
 
     private void HandleQuestChanged()
@@ -376,6 +434,14 @@ public sealed class QuestTrackerUI : MonoBehaviour
     private void HandleGameStatusLoaded()
     {
         EnsureBinding();
+        // 讀檔時女主角可能被重建，主角則靜默還原，兩者都要重新同步。
+        BindMissionHeroine(_service);
+        if (_protagonist != null) HandleProtagonistChanged();
+        // 切槽時直接定位，避免從前一存檔的任務數量或開合位置播放動畫。
+        _displayedItemCount = -1;
+        _displayedHint = MissionHintKind.None;
+        _isExpanded = true;
+        _panelSettingsDirty = true;
         _refreshRequested = true;
         _renderRequested = true;
         // 這是全部 Model 套用完畢後的統一事件，包含同一天的切槽讀檔。
@@ -410,6 +476,17 @@ public sealed class QuestTrackerUI : MonoBehaviour
     private void RenderItems()
     {
         var data = _tracker != null ? _tracker.GetItems() : Array.Empty<QuestTrackerItemState>();
+        if (data.Length == 0 && _tracker != null)
+        {
+            var hint = _tracker.GetHint();
+            if (hint.Kind != MissionHintKind.None)
+            {
+                ClearItems();
+                RenderHint(hint);
+                return;
+            }
+        }
+        if (_hintItem != null) _hintItem.gameObject.SetActive(false);
         if (itemPrefab == null || itemContainer == null)
         {
             ClearItems();
@@ -449,6 +526,25 @@ public sealed class QuestTrackerUI : MonoBehaviour
             item.gameObject.SetActive(true);
         }
         SetDisplayedItemCount(data.Length);
+    }
+
+    private void RenderHint(MissionHintState hint)
+    {
+        if (missionHintPrefab == null || itemContainer == null)
+        {
+            if (_hintItem != null) _hintItem.gameObject.SetActive(false);
+            SetDisplayedItemCount(0);
+            if (!_reportedMissingHint)
+                Debug.LogWarning("[QuestTrackerUI] 請指定 Mission 提示 Prefab 與生成容器。", this);
+            _reportedMissingHint = true;
+            return;
+        }
+        _reportedMissingHint = false;
+        if (_hintItem == null) _hintItem = Instantiate(missionHintPrefab, itemContainer, false);
+        _hintItem.transform.SetAsFirstSibling();
+        bool visible = _hintItem.Render(hint);
+        _hintItem.gameObject.SetActive(visible);
+        SetDisplayedItemCount(visible ? 1 : 0, visible ? hint.Kind : MissionHintKind.None);
     }
 
     private void ClearItems()

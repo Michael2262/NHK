@@ -65,6 +65,7 @@ public class GameStatusService : MonoBehaviour
     public PendingDeliveryModel PendingDelivery { get; private set; }
     public ProgressFlagModel ProgressFlags { get; private set; }// 進度開關模型
     public QuestModel Quests { get; private set; } // 任務進度與已發獎勵紀錄；不執行獎勵效果
+    public QuestStageModel Missions { get; private set; } // 好寶寶任務單的條件與整輪發放
 
     // 處理多女主角：使用 Dictionary 來儲存多個 Heroine Model
     public Dictionary<string, HeroineStatusModel> Heroines { get; private set; }
@@ -190,6 +191,11 @@ public class GameStatusService : MonoBehaviour
 
         // 呼叫獨立方法來初始化女主角
         InitializeHeroineModels();
+        Missions = new QuestStageModel(Quests, Protagonist, GetHeroine);
+        if (Missions.ConfigurationError != null)
+            Debug.LogWarning($"[GameStatusService] Mission 設定無效：{Missions.ConfigurationError}");
+        else if (Quests.ConfigurationError == null && questDatabase != null && questDatabase.StageRequirements?.Count > 0 && GetHeroine(Missions.HeroineID) == null)
+            Debug.LogWarning($"[GameStatusService] Mission 找不到女主角：{Missions.HeroineID}");
         // 也呼叫獨立方法來初始化家人
         InitializeRiskAgentModels();
 
