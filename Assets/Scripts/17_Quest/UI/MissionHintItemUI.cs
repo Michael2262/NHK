@@ -24,6 +24,9 @@ public sealed class MissionHintItemUI : MonoBehaviour
     [InspectorName("可發放下一輪 Mission")]
     [SerializeField] private string missionReadyTextKey = "Mission.Ready";
 
+    private TMP_Text _colorTarget;
+    private Color _normalColor;
+
     public bool Render(MissionHintState hint)
     {
         if (hintTMP == null)
@@ -51,6 +54,13 @@ public sealed class MissionHintItemUI : MonoBehaviour
                 }
                 break;
         }
+        // 同一個提示物件會重複使用，兌換後需還原 Prefab 設定的文字顏色。
+        if (_colorTarget != hintTMP)
+        {
+            _colorTarget = hintTMP;
+            _normalColor = hintTMP.color;
+        }
+        hintTMP.color = hint.Kind == MissionHintKind.RewardReady ? UIColorPalette.Green : _normalColor;
         hintTMP.text = text;
         return !string.IsNullOrWhiteSpace(text);
     }

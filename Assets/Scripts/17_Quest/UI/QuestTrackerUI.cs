@@ -245,10 +245,11 @@ public sealed class QuestTrackerUI : MonoBehaviour
         bool showingHint = hint != MissionHintKind.None;
         bool switching = (_displayedHint != MissionHintKind.None) != showingHint
             || (_displayedHint == MissionHintKind.RewardReady) != (hint == MissionHintKind.RewardReady);
-        // 等待兌換和下一輪提示各自預設收合。直接定位，以免提示在收合動畫中提前露出。
-        // 同一輪的條件與可發放提示互換時，保留玩家手動選擇的開合狀態。
+        // 進入等待兌換時直接展開提示，只有下一輪 Mission 提示預設收合。
+        // 同一狀態刷新或下一輪條件達標時，保留玩家手動選擇的開合狀態。
         bool animate = switching && !showingHint && _displayedItemCount > 0 && count > 0;
-        if ((switching || _displayedItemCount == 0) && count > 0) _isExpanded = !showingHint;
+        if ((switching || _displayedItemCount == 0) && count > 0)
+            _isExpanded = !showingHint || hint == MissionHintKind.RewardReady;
         _displayedHint = hint;
         _displayedItemCount = count;
         // 提示始終只有一個物件，文字從一行變兩行時仍須重測收合高度。
