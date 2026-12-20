@@ -1,57 +1,59 @@
 filters:
   and:
     - file.ext == "md"
-    - file.inFolder("04 日常行動")
+    - file.inFolder("03 Action行動")
 properties:
   file.name:
-    displayName: 日常行動
+    displayName: 行動
   file.folder:
     displayName: 分類
+  note.完成度:
+    displayName: 完成度 (%)
+  note.優先度:
+    displayName: 優先度
 views:
   - type: table
     name: 全部行動
     order:
       - file.name
       - file.folder
+      - 完成度
+      - 優先度
       - 企劃狀態
       - 實作狀態
   - type: table
-    name: MM 主要行動
+    name: 平日行動
     filters:
       and:
-        - file.inFolder("04 日常行動/MM 主要行動")
+        - file.inFolder("03 Action行動/平日行動")
     order:
       - file.name
       - file.folder
+      - 完成度
+      - 優先度
       - 企劃狀態
       - 實作狀態
   - type: table
-    name: MW 去賺錢
+    name: 假日行動
     filters:
       and:
-        - file.inFolder("04 日常行動/MW 去賺錢")
+        - file.inFolder("03 Action行動/假日行動")
     order:
       - file.name
       - file.folder
+      - 完成度
+      - 優先度
       - 企劃狀態
       - 實作狀態
   - type: table
-    name: E 晚餐
+    name: 其他DayLoop
     filters:
       and:
-        - file.inFolder("04 日常行動/E 晚餐")
+        - file.inFolder("03 Action行動/其他DayLoop")
     order:
       - file.name
       - file.folder
-      - 企劃狀態
-      - 實作狀態
-  - type: table
-    name: D 講講話
-    filters:
-      and:
-        - file.inFolder("04 日常行動/D 講講話")
-    order:
-      - file.name
-      - file.folder
+      - 完成度
+      - 優先度
       - 企劃狀態
       - 實作狀態
