@@ -1,0 +1,15 @@
+filters:
+  and:
+    - file.ext == "md"
+    - file.inFolder("06 劇情與事件")
+    - file.path != "06 劇情與事件/劇情與事件.md"
+properties:
+  file.name:
+    displayName: 劇情與事件
+views:
+  - type: table
+    name: 全部事件
+    order:
+      - file.name
+      - 企劃狀態
+      - 實作狀態

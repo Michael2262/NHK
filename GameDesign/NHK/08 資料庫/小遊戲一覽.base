@@ -1,0 +1,14 @@
+filters:
+  and:
+    - file.ext == "md"
+    - file.inFolder("05 小遊戲")
+properties:
+  file.name:
+    displayName: 小遊戲
+views:
+  - type: table
+    name: 全部小遊戲
+    order:
+      - file.name
+      - 企劃狀態
+      - 實作狀態

@@ -1,0 +1,57 @@
+filters:
+  and:
+    - file.ext == "md"
+    - file.inFolder("04 日常行動")
+properties:
+  file.name:
+    displayName: 日常行動
+  file.folder:
+    displayName: 分類
+views:
+  - type: table
+    name: 全部行動
+    order:
+      - file.name
+      - file.folder
+      - 企劃狀態
+      - 實作狀態
+  - type: table
+    name: MM 主要行動
+    filters:
+      and:
+        - file.inFolder("04 日常行動/MM 主要行動")
+    order:
+      - file.name
+      - file.folder
+      - 企劃狀態
+      - 實作狀態
+  - type: table
+    name: MW 去賺錢
+    filters:
+      and:
+        - file.inFolder("04 日常行動/MW 去賺錢")
+    order:
+      - file.name
+      - file.folder
+      - 企劃狀態
+      - 實作狀態
+  - type: table
+    name: E 晚餐
+    filters:
+      and:
+        - file.inFolder("04 日常行動/E 晚餐")
+    order:
+      - file.name
+      - file.folder
+      - 企劃狀態
+      - 實作狀態
+  - type: table
+    name: D 講講話
+    filters:
+      and:
+        - file.inFolder("04 日常行動/D 講講話")
+    order:
+      - file.name
+      - file.folder
+      - 企劃狀態
+      - 實作狀態
