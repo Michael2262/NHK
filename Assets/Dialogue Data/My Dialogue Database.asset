@@ -525877,6 +525877,8 @@ MonoBehaviour:
 
           ProgressFlag(Add, Flag_System_BoyPanelShow);
 
+          TachieControl(Blush,
+          Sister, BlushL1);
 
           QuestTrackerUI(Refresh);
 
@@ -526256,21 +526258,24 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Dialogue Text
-        value: "\u54E5\u54E5\u4E0A\u4E00\u6B21\u6709\u6210\u529F\u5B8C\u6210\u597D\u5BF6\u5BF6\u4EFB\u52D9\u3002"
+        value: "\u5C0D\u5440\uFF01\u54E5\u54E5\u4E0A\u4E00\u6B21\u7684\u597D\u5BF6\u5BF6\u4EFB\u52D9\u5B8C\u6210\u5F97\u5F88\u597D\u3002"
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
         value: 'TachieControl(Show, Sister, 0.5);
 
           TachieControl(Eye, Sister,
-          Close_Sad);
+          Normal);
 
           TachieControl(Brow, Sister, Normal1);
 
           TachieControl(Mouth,
           Sister, Small3);
 
-          SetMenuPanel(Player, 0);'
+          TachieControl(Body, Sister, Angry1);
+
+          SetMenuPanel(Player,
+          0);'
         type: 0
         typeString: CustomFieldType_Text
       - title: zh-TW
@@ -526366,8 +526371,8 @@ MonoBehaviour:
           m_Calls: []
       canvasRect:
         serializedVersion: 2
-        x: 490.02628
-        y: 280.0692
+        x: 484.9415
+        y: 230.91669
         width: 160
         height: 30
     - id: 33
@@ -526393,13 +526398,16 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Dialogue Text
-        value: "\u6211\u89BA\u5F97\uFF0C\u61C9\u8A72\u53EF\u4EE5\u5E6B\u54E5\u54E5\u7A0D\u5FAE\u589E\u52A0\u4E00\u9EDE\u96E3\u5EA6\u4E86\uFF01"
+        value: "\u6211\u89BA\u5F97\uFF0C\u61C9\u8A72\u8981\u5E6B\u54E5\u54E5\u7A0D\u5FAE\u589E\u52A0\u4E00\u9EDE\u96E3\u5EA6\u4E86\uFF01"
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
-        value: '
+        value: 'TachieControl(Eye, Sister, Close_Sad);
 
-          TachieControl(Expression, Sister, Happy3);'
+          TachieControl(Mouth,
+          Sister, Small3);
+
+          TachieControl(Body, Sister, Worry3);'
         type: 0
         typeString: CustomFieldType_Text
       - title: zh-TW
@@ -526495,8 +526503,8 @@ MonoBehaviour:
           m_Calls: []
       canvasRect:
         serializedVersion: 2
-        x: 490.02628
-        y: 330.0692
+        x: 484.9415
+        y: 280.9167
         width: 160
         height: 30
     - id: 34
@@ -526522,7 +526530,7 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Dialogue Text
-        value: "\u8868\u73FE\u5F97\u597D\u53CD\u800C\u8981\u589E\u52A0\u96E3\u5EA6\u55CE\uFF1F"
+        value: "\u6B38\uFF5E\u8981\u8B8A\u96E3\u5594\uFF1F"
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
@@ -526622,8 +526630,8 @@ MonoBehaviour:
           m_Calls: []
       canvasRect:
         serializedVersion: 2
-        x: 490.02628
-        y: 380.0692
+        x: 486.63644
+        y: 344.476
         width: 160
         height: 30
     - id: 35
@@ -526653,7 +526661,13 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
-        value: 
+        value: 'TachieControl(Body, Sister, Angry2);
+
+          TachieControl(Eye,
+          Sister, Normal);
+
+
+          TachieControl(Brow, Sister, Angry3);'
         type: 0
         typeString: CustomFieldType_Text
       - title: zh-TW
@@ -526739,7 +526753,7 @@ MonoBehaviour:
       - originConversationID: 292
         originDialogueID: 35
         destinationConversationID: 292
-        destinationDialogueID: 36
+        destinationDialogueID: 60
         isConnector: 0
         priority: 2
       conditionsString: 
@@ -526749,8 +526763,8 @@ MonoBehaviour:
           m_Calls: []
       canvasRect:
         serializedVersion: 2
-        x: 490.02628
-        y: 430.0692
+        x: 485.78903
+        y: 393.62857
         width: 160
         height: 30
     - id: 36
@@ -526776,11 +526790,13 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Dialogue Text
-        value: "\u90A3\u9EBC\uFF0C\u516C\u5E03\u660E\u5929\u7684\u4EFB\u52D9\u662F\u2026\u2026"
+        value: "\u90A3\u9EBC\uFF0C\u516C\u5E03\u65B0\u7684\u4EFB\u52D9\u662F\u2026\u2026"
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
-        value: 
+        value: 'TachieControl(Eye, Sister, Close_Sad);
+
+'
         type: 0
         typeString: CustomFieldType_Text
       - title: zh-TW
@@ -526876,8 +526892,8 @@ MonoBehaviour:
           m_Calls: []
       canvasRect:
         serializedVersion: 2
-        x: 490.02628
-        y: 480.0692
+        x: 485.78897
+        y: 505.49286
         width: 160
         height: 30
     - id: 37
@@ -526907,7 +526923,12 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
-        value: 
+        value: 'TachieControl(Expression, Sister, Angry1);
+
+          TachieControl(Eye,
+          Sister, Normal);
+
+          TachieControl(Mouth, Sister, Small3);'
         type: 0
         typeString: CustomFieldType_Text
       - title: zh-TW
@@ -527003,8 +527024,8 @@ MonoBehaviour:
           m_Calls: []
       canvasRect:
         serializedVersion: 2
-        x: 490.02628
-        y: 530.0692
+        x: 487.48392
+        y: 567.3573
         width: 160
         height: 30
     - id: 38
@@ -527034,7 +527055,7 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
-        value: 
+        value: TachieControl(Mouth, Sister, Smile3);
         type: 0
         typeString: CustomFieldType_Text
       - title: zh-TW
@@ -527130,8 +527151,8 @@ MonoBehaviour:
           m_Calls: []
       canvasRect:
         serializedVersion: 2
-        x: 490.02628
-        y: 580.0692
+        x: 487.48392
+        y: 617.3573
         width: 160
         height: 30
     - id: 39
@@ -527157,7 +527178,7 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Dialogue Text
-        value: "\u8981\u51FA\u9580\u5594\u2026\u2026"
+        value: "\u6BCF\u5929\u90FD\u8981\u51FA\u9580\u5594\u2026\u2026"
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
@@ -527257,8 +527278,8 @@ MonoBehaviour:
           m_Calls: []
       canvasRect:
         serializedVersion: 2
-        x: 490.02628
-        y: 630.0692
+        x: 487.48392
+        y: 667.3573
         width: 160
         height: 30
     - id: 40
@@ -527284,11 +527305,19 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Dialogue Text
-        value: "\u5C0D\uFF01\u54E5\u54E5\u8981\u591A\u66EC\u592A\u967D\uFF0C\u624D\u6703\u6709\u7CBE\u795E\u5594\uFF01"
+        value: "\u55EF\uFF01\u54E5\u54E5\u8981\u591A\u66EC\u592A\u967D\u5566\uFF01"
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
-        value: 
+        value: 'TachieControl(Body, Sister, Angry1);
+
+          TachieControl(Expression,
+          Sister, Normal1);
+
+          TachieControl(Eye, Sister, Half);
+
+          TachieControl(Brow,
+          Sister, Normal2);'
         type: 0
         typeString: CustomFieldType_Text
       - title: zh-TW
@@ -527384,8 +527413,8 @@ MonoBehaviour:
           m_Calls: []
       canvasRect:
         serializedVersion: 2
-        x: 490.02628
-        y: 680.0692
+        x: 487.48392
+        y: 717.3573
         width: 160
         height: 30
     - id: 42
@@ -527411,11 +527440,19 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Dialogue Text
-        value: "\u600E\u9EBC\u6A23\uFF1F\u6709\u4EC0\u9EBC\u7591\u554F\u55CE\uFF1F"
+        value: "\u9019\u6A23\u624D\u6703\u6709\u5145\u8DB3\u7684\u7DAD\u751F\u7D20\uFF24\uFF0C\u4EBA\u4E5F\u6703\u6BD4\u8F03\u6709\u7CBE\u795E\u2026\u2026"
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
-        value: 
+        value: 'TachieControl(Body, Sister, Worry3);
+
+          TachieControl(Eye,
+          Sister, Close_Sad);
+
+          TachieControl(Mouth, Sister, Small3);
+
+          TachieControl(Brow,
+          Sister, Normal1);'
         type: 0
         typeString: CustomFieldType_Text
       - title: zh-TW
@@ -527511,7 +527548,7 @@ MonoBehaviour:
           m_Calls: []
       canvasRect:
         serializedVersion: 2
-        x: 490.02628
+        x: 490.89578
         y: 780.0692
         width: 160
         height: 30
@@ -527538,7 +527575,7 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Dialogue Text
-        value: "\u9019\u6B21\u7684\u734E\u52F5\u662F\uFF1F"
+        value: "\u90A3\u734E\u52F5\u662F\u751A\u9EBC\uFF1F"
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
@@ -527665,11 +527702,16 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Dialogue Text
-        value: "\u2026\u2026"
+        value: "\u6B38\uFF1F"
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
-        value: 
+        value: 'TachieControl(Expression, Sister, Happy1);
+
+          TachieControl(Mouth,
+          Sister, Small1);
+
+          TachieControl(Other, Sister, SweatL1);'
         type: 0
         typeString: CustomFieldType_Text
       - title: zh-TW
@@ -527792,7 +527834,7 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Dialogue Text
-        value: "\u9019\u6B21\u4EFB\u52D9\u4E5F\u8B8A\u96E3\u4E86\u5594\uFF1F"
+        value: "\u90FD\u9084\u6C92\u6709\u63D0\u5230\u734E\u52F5\u8036\uFF1F"
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
@@ -527919,11 +527961,21 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Dialogue Text
-        value: "\u6211\u77E5\u9053\u5566\u2026\u2026"
+        value: "\u2026\u2026\u734E\u52F5\u7684\u8A71"
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
-        value: 
+        value: 'TachieControl(Blush, Sister, BlushL2);
+
+          TachieControl(Mouth,
+          Sister, Small3);
+
+
+          TachieControl(Brow, Sister, Normal1);
+
+
+          TachieControl(Eye,
+          Sister, Close_Sad);'
         type: 0
         typeString: CustomFieldType_Text
       - title: zh-TW
@@ -528009,7 +528061,7 @@ MonoBehaviour:
       - originConversationID: 292
         originDialogueID: 52
         destinationConversationID: 292
-        destinationDialogueID: 53
+        destinationDialogueID: 61
         isConnector: 0
         priority: 2
       conditionsString: 
@@ -528019,7 +528071,7 @@ MonoBehaviour:
           m_Calls: []
       canvasRect:
         serializedVersion: 2
-        x: 488.02628
+        x: 486.3314
         y: 994.06934
         width: 160
         height: 30
@@ -528046,11 +528098,18 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Dialogue Text
-        value: "\u53CD\u6B63\u54E5\u54E5\u4F60\u5148\u5B8C\u6210\u4EFB\u52D9\u3002"
+        value: "\u53CD\u3001\u53CD\u6B63\u54E5\u54E5\u4F60\u5148\u5B8C\u6210\u4EFB\u52D9\u3002"
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
-        value: 
+        value: 'TachieControl(Eye, Sister, Close_Sad);
+
+
+          TachieControl(Brow,
+          Sister, Angry4);
+
+
+          TachieControl(Mouth, Sister, Open3);'
         type: 0
         typeString: CustomFieldType_Text
       - title: zh-TW
@@ -528146,8 +528205,8 @@ MonoBehaviour:
           m_Calls: []
       canvasRect:
         serializedVersion: 2
-        x: 489.02628
-        y: 1042.0693
+        x: 490.72122
+        y: 1378.5101
         width: 160
         height: 30
     - id: 54
@@ -528177,7 +528236,14 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
-        value: 
+        value: 'TachieControl(Expression, Sister,ThinkShy2);
+
+          TachieControl(Mouth,
+          Sister, Small1);
+
+          TachieControl(Body, Sister, Shy1);
+
+          Anim(Shy);  '
         type: 0
         typeString: CustomFieldType_Text
       - title: zh-TW
@@ -528273,8 +528339,8 @@ MonoBehaviour:
           m_Calls: []
       canvasRect:
         serializedVersion: 2
-        x: 489.02628
-        y: 1092.0693
+        x: 489.87375
+        y: 1431.0525
         width: 160
         height: 30
     - id: 55
@@ -528300,11 +528366,13 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Dialogue Text
-        value: "\u59B9\u59B9\u8DD1\u6389\u4E86\u3002"
+        value: "\u9084\u6C92\u7B49\u6211\u63D0\u51FA\u6297\u8B70\uFF0C\u59B9\u59B9\u5C31\u8DD1\u6389\u4E86\u3002"
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
-        value: TachieControl(Clear, 0.5);
+        value: 'TachieControl(Clear, 0.5);
+
+          Anim(Stop);  '
         type: 0
         typeString: CustomFieldType_Text
       - title: zh-TW
@@ -528400,8 +528468,8 @@ MonoBehaviour:
           m_Calls: []
       canvasRect:
         serializedVersion: 2
-        x: 477.985
-        y: 1151.5742
+        x: 483.9173
+        y: 1491.4045
         width: 160
         height: 30
     - id: 56
@@ -528532,8 +528600,8 @@ MonoBehaviour:
           m_Calls: []
       canvasRect:
         serializedVersion: 2
-        x: 478.985
-        y: 1212.5742
+        x: 483.22223
+        y: 1549.8625
         width: 160
         height: 30
     - id: 57
@@ -528565,7 +528633,9 @@ MonoBehaviour:
       - title: Sequence
         value: 'SetAutoDialogue(false);
 
-          ProgressFlag(Add, Flag_System_BoyPanelShow);
+
+          TachieControl(Blush, Sister,
+          BlushL1);
 
 
           QuestTrackerUI(Refresh);
@@ -528660,8 +528730,8 @@ MonoBehaviour:
           m_Calls: []
       canvasRect:
         serializedVersion: 2
-        x: 473.985
-        y: 1275.5742
+        x: 485.84943
+        y: 1605.2352
         width: 160
         height: 30
     - id: 58
@@ -528824,7 +528894,7 @@ MonoBehaviour:
         type: 0
         typeString: CustomFieldType_Text
       - title: Dialogue Text
-        value: "\u53C8\u6709\u65B0\u4EFB\u52D9\u4E86\u55CE\uFF1F"
+        value: "\u6709\u65B0\u4EFB\u52D9\u4E86\u55CE\uFF1F"
         type: 0
         typeString: CustomFieldType_Text
       - title: Sequence
@@ -528924,13 +528994,1073 @@ MonoBehaviour:
           m_Calls: []
       canvasRect:
         serializedVersion: 2
-        x: 484.90692
-        y: 182.24841
+        x: 483.21204
+        y: 173.77383
+        width: 160
+        height: 30
+    - id: 60
+      fields:
+      - title: Title
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Description
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Narration
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Conversant
+        value: 5
+        type: 5
+        typeString: CustomFieldType_Actor
+      - title: Menu Text
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Dialogue Text
+        value: "\u4E0D\u904E\uFF0C\u73FE\u5728\u7684\u54E5\u54E5\u4E00\u5B9A\u53EF\u4EE5\u505A\u5F97\u5230\u7684\uFF01"
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Sequence
+        value: 'TachieControl(Eye, Sister, Normal);
+
+          TachieControl(Brow,
+          Sister, Normal2);
+
+          TachieControl(Mouth, Sister, Smile3);
+
+
+          TachieControl(Body,
+          Sister, Worry1);'
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: zh-TW
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: zh-CN
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: en
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: ja
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: ko
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: StaminaPreview
+        value: 0
+        type: 1
+        typeString: CustomFieldType_Number
+      - title: canvasRect
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Response Menu Sequence
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Notes
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: DontTranslate
+        value: False
+        type: 2
+        typeString: CustomFieldType_Boolean
+      - title: Guid
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Show Invalid
+        value: False
+        type: 2
+        typeString: CustomFieldType_Boolean
+      - title: Enable Conditions
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: NG Conditions
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Option Image
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: NarrationFlag
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Button Style
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Actor
+        value: 2
+        type: 5
+        typeString: CustomFieldType_Actor
+      conversationID: 292
+      isRoot: 0
+      isGroup: 0
+      nodeColor: 
+      delaySimStatus: 0
+      falseConditionAction: Block
+      conditionPriority: 2
+      outgoingLinks:
+      - originConversationID: 292
+        originDialogueID: 60
+        destinationConversationID: 292
+        destinationDialogueID: 36
+        isConnector: 0
+        priority: 2
+      conditionsString: 
+      userScript: 
+      onExecute:
+        m_PersistentCalls:
+          m_Calls: []
+      canvasRect:
+        serializedVersion: 2
+        x: 485.78903
+        y: 444.476
+        width: 160
+        height: 30
+    - id: 61
+      fields:
+      - title: Title
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Description
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Narration
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Conversant
+        value: 1
+        type: 5
+        typeString: CustomFieldType_Actor
+      - title: Menu Text
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Dialogue Text
+        value: "\u2026\u2026\u5169\u2026\u5169\u500B\u2026"
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Sequence
+        value: '
+
+          TachieControl(Brow, Sister, Sad4);
+
+          TachieControl(Mouth,
+          Sister, Small1);
+
+          TachieControl(Eye, Sister, Half_Lookaway);
+
+          TachieControl(Body,
+          Sister, Shy1);'
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: zh-TW
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: zh-CN
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: en
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: ja
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: ko
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: StaminaPreview
+        value: 0
+        type: 1
+        typeString: CustomFieldType_Number
+      - title: canvasRect
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Response Menu Sequence
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Notes
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: DontTranslate
+        value: False
+        type: 2
+        typeString: CustomFieldType_Boolean
+      - title: Guid
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Show Invalid
+        value: False
+        type: 2
+        typeString: CustomFieldType_Boolean
+      - title: Enable Conditions
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: NG Conditions
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Option Image
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: NarrationFlag
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Button Style
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Actor
+        value: 2
+        type: 5
+        typeString: CustomFieldType_Actor
+      conversationID: 292
+      isRoot: 0
+      isGroup: 0
+      nodeColor: 
+      delaySimStatus: 0
+      falseConditionAction: Block
+      conditionPriority: 2
+      outgoingLinks:
+      - originConversationID: 292
+        originDialogueID: 61
+        destinationConversationID: 292
+        destinationDialogueID: 62
+        isConnector: 0
+        priority: 2
+      conditionsString: 
+      userScript: 
+      onExecute:
+        m_PersistentCalls:
+          m_Calls: []
+      canvasRect:
+        serializedVersion: 2
+        x: 488.02628
+        y: 1044.0693
+        width: 160
+        height: 30
+    - id: 62
+      fields:
+      - title: Title
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Description
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Narration
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Conversant
+        value: 1
+        type: 5
+        typeString: CustomFieldType_Actor
+      - title: Menu Text
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Dialogue Text
+        value: "\u5169\u500B\u2026\u5E03\u4E01\u2026\u2026\u7684\u8A71\u5462\uFF1F"
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Sequence
+        value: '
+
+          TachieControl(Eye, Sister, Half);
+
+          TachieControl(Mouth,
+          Sister, Smile3);
+
+          TachieControl(Other, Sister, SweatL1);
+
+          TachieControl(Body,
+          Sister, Shy1);'
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: zh-TW
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: zh-CN
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: en
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: ja
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: ko
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: StaminaPreview
+        value: 0
+        type: 1
+        typeString: CustomFieldType_Number
+      - title: canvasRect
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Response Menu Sequence
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Notes
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: DontTranslate
+        value: False
+        type: 2
+        typeString: CustomFieldType_Boolean
+      - title: Guid
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Show Invalid
+        value: False
+        type: 2
+        typeString: CustomFieldType_Boolean
+      - title: Enable Conditions
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: NG Conditions
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Option Image
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: NarrationFlag
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Button Style
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Actor
+        value: 2
+        type: 5
+        typeString: CustomFieldType_Actor
+      conversationID: 292
+      isRoot: 0
+      isGroup: 0
+      nodeColor: 
+      delaySimStatus: 0
+      falseConditionAction: Block
+      conditionPriority: 2
+      outgoingLinks:
+      - originConversationID: 292
+        originDialogueID: 62
+        destinationConversationID: 292
+        destinationDialogueID: 63
+        isConnector: 0
+        priority: 2
+      - originConversationID: 292
+        originDialogueID: 62
+        destinationConversationID: 292
+        destinationDialogueID: 64
+        isConnector: 0
+        priority: 2
+      conditionsString: 
+      userScript: 
+      onExecute:
+        m_PersistentCalls:
+          m_Calls: []
+      canvasRect:
+        serializedVersion: 2
+        x: 488.02628
+        y: 1094.0693
+        width: 160
+        height: 30
+    - id: 63
+      fields:
+      - title: Title
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Description
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Narration
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Conversant
+        value: 2
+        type: 5
+        typeString: CustomFieldType_Actor
+      - title: Menu Text
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Dialogue Text
+        value: "\u2026\u2026\u6C92\u6709\u5E79\u52C1\u4E86"
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Sequence
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: zh-TW
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: zh-CN
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: en
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: ja
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: ko
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: StaminaPreview
+        value: 0
+        type: 1
+        typeString: CustomFieldType_Number
+      - title: canvasRect
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Response Menu Sequence
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Notes
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: DontTranslate
+        value: False
+        type: 2
+        typeString: CustomFieldType_Boolean
+      - title: Guid
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Show Invalid
+        value: False
+        type: 2
+        typeString: CustomFieldType_Boolean
+      - title: Enable Conditions
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: NG Conditions
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Option Image
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: NarrationFlag
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Button Style
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Actor
+        value: 1
+        type: 5
+        typeString: CustomFieldType_Actor
+      conversationID: 292
+      isRoot: 0
+      isGroup: 0
+      nodeColor: 
+      delaySimStatus: 0
+      falseConditionAction: Block
+      conditionPriority: 2
+      outgoingLinks:
+      - originConversationID: 292
+        originDialogueID: 63
+        destinationConversationID: 292
+        destinationDialogueID: 65
+        isConnector: 0
+        priority: 2
+      conditionsString: 
+      userScript: 
+      onExecute:
+        m_PersistentCalls:
+          m_Calls: []
+      canvasRect:
+        serializedVersion: 2
+        x: 412.60257
+        y: 1153.3914
+        width: 160
+        height: 30
+    - id: 64
+      fields:
+      - title: Title
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Description
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Narration
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Conversant
+        value: 2
+        type: 5
+        typeString: CustomFieldType_Actor
+      - title: Menu Text
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Dialogue Text
+        value: "\u2026\u2026\u597D\u6C92\u6709\u8AA0\u610F\u5594"
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Sequence
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: zh-TW
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: zh-CN
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: en
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: ja
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: ko
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: StaminaPreview
+        value: 0
+        type: 1
+        typeString: CustomFieldType_Number
+      - title: canvasRect
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Response Menu Sequence
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Notes
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: DontTranslate
+        value: False
+        type: 2
+        typeString: CustomFieldType_Boolean
+      - title: Guid
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Show Invalid
+        value: False
+        type: 2
+        typeString: CustomFieldType_Boolean
+      - title: Enable Conditions
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: NG Conditions
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Option Image
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: NarrationFlag
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Button Style
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Actor
+        value: 1
+        type: 5
+        typeString: CustomFieldType_Actor
+      conversationID: 292
+      isRoot: 0
+      isGroup: 0
+      nodeColor: 
+      delaySimStatus: 0
+      falseConditionAction: Block
+      conditionPriority: 2
+      outgoingLinks:
+      - originConversationID: 292
+        originDialogueID: 64
+        destinationConversationID: 292
+        destinationDialogueID: 65
+        isConnector: 0
+        priority: 2
+      conditionsString: 
+      userScript: 
+      onExecute:
+        m_PersistentCalls:
+          m_Calls: []
+      canvasRect:
+        serializedVersion: 2
+        x: 594.8059
+        y: 1155.9338
+        width: 160
+        height: 30
+    - id: 65
+      fields:
+      - title: Title
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Description
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Narration
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Conversant
+        value: 1
+        type: 5
+        typeString: CustomFieldType_Actor
+      - title: Menu Text
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Dialogue Text
+        value: "\u600E\u3001\u600E\u9EBC\u9019\u6A23\u5566\uFF01"
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Sequence
+        value: "TachieControl(Expression,Sister, Troubled1);\nTachieControl(Blush,
+          Sister, BlushL2);\nTachieControl(Body, Sister, Normal);\nTachieControl(Other,
+          Sister, SweatL1);\nAnim(Worried);  \nTachieControl(Shock, Sister);"
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: zh-TW
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: zh-CN
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: en
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: ja
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: ko
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: StaminaPreview
+        value: 0
+        type: 1
+        typeString: CustomFieldType_Number
+      - title: canvasRect
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Response Menu Sequence
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Notes
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: DontTranslate
+        value: False
+        type: 2
+        typeString: CustomFieldType_Boolean
+      - title: Guid
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Show Invalid
+        value: False
+        type: 2
+        typeString: CustomFieldType_Boolean
+      - title: Enable Conditions
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: NG Conditions
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Option Image
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: NarrationFlag
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Button Style
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Actor
+        value: 2
+        type: 5
+        typeString: CustomFieldType_Actor
+      conversationID: 292
+      isRoot: 0
+      isGroup: 0
+      nodeColor: 
+      delaySimStatus: 0
+      falseConditionAction: Block
+      conditionPriority: 2
+      outgoingLinks:
+      - originConversationID: 292
+        originDialogueID: 65
+        destinationConversationID: 292
+        destinationDialogueID: 66
+        isConnector: 0
+        priority: 2
+      conditionsString: 
+      userScript: 
+      onExecute:
+        m_PersistentCalls:
+          m_Calls: []
+      canvasRect:
+        serializedVersion: 2
+        x: 494.80594
+        y: 1219.4929
+        width: 160
+        height: 30
+    - id: 66
+      fields:
+      - title: Title
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Description
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Narration
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Conversant
+        value: 1
+        type: 5
+        typeString: CustomFieldType_Actor
+      - title: Menu Text
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Dialogue Text
+        value: "\u2026\u2026\u2026\u55DA\u55DA"
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Sequence
+        value: 'TachieControl(Mouth, Sister, Close3);
+
+
+          Anim(Stop);  '
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: zh-TW
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: zh-CN
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: en
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: ja
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: ko
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: StaminaPreview
+        value: 0
+        type: 1
+        typeString: CustomFieldType_Number
+      - title: canvasRect
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Response Menu Sequence
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Notes
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: DontTranslate
+        value: False
+        type: 2
+        typeString: CustomFieldType_Boolean
+      - title: Guid
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Show Invalid
+        value: False
+        type: 2
+        typeString: CustomFieldType_Boolean
+      - title: Enable Conditions
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: NG Conditions
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Option Image
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: NarrationFlag
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Button Style
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Actor
+        value: 2
+        type: 5
+        typeString: CustomFieldType_Actor
+      conversationID: 292
+      isRoot: 0
+      isGroup: 0
+      nodeColor: 
+      delaySimStatus: 0
+      falseConditionAction: Block
+      conditionPriority: 2
+      outgoingLinks:
+      - originConversationID: 292
+        originDialogueID: 66
+        destinationConversationID: 292
+        destinationDialogueID: 67
+        isConnector: 0
+        priority: 2
+      conditionsString: 
+      userScript: 
+      onExecute:
+        m_PersistentCalls:
+          m_Calls: []
+      canvasRect:
+        serializedVersion: 2
+        x: 493.95847
+        y: 1269.4929
+        width: 160
+        height: 30
+    - id: 67
+      fields:
+      - title: Title
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Description
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Narration
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Conversant
+        value: 1
+        type: 5
+        typeString: CustomFieldType_Actor
+      - title: Menu Text
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Dialogue Text
+        value: "\u2026\u2026\u2026\u2026\u2026\u2026\u55DA\u55DA\u55DA"
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Sequence
+        value: 'TachieControl(Mouth, Sister, Close4);
+
+
+          TachieControl(Brow,
+          Sister, Sad1);'
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: zh-TW
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: zh-CN
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: en
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: ja
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: ko
+        value: 
+        type: 4
+        typeString: CustomFieldType_Localization
+      - title: StaminaPreview
+        value: 0
+        type: 1
+        typeString: CustomFieldType_Number
+      - title: canvasRect
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Response Menu Sequence
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Notes
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: DontTranslate
+        value: False
+        type: 2
+        typeString: CustomFieldType_Boolean
+      - title: Guid
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Show Invalid
+        value: False
+        type: 2
+        typeString: CustomFieldType_Boolean
+      - title: Enable Conditions
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: NG Conditions
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Option Image
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: NarrationFlag
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Button Style
+        value: 
+        type: 0
+        typeString: CustomFieldType_Text
+      - title: Actor
+        value: 2
+        type: 5
+        typeString: CustomFieldType_Actor
+      conversationID: 292
+      isRoot: 0
+      isGroup: 0
+      nodeColor: 
+      delaySimStatus: 0
+      falseConditionAction: Block
+      conditionPriority: 2
+      outgoingLinks:
+      - originConversationID: 292
+        originDialogueID: 67
+        destinationConversationID: 292
+        destinationDialogueID: 53
+        isConnector: 0
+        priority: 2
+      conditionsString: 
+      userScript: 
+      onExecute:
+        m_PersistentCalls:
+          m_Calls: []
+      canvasRect:
+        serializedVersion: 2
+        x: 493.95853
+        y: 1319.4929
         width: 160
         height: 30
     entryGroups: []
-    canvasScrollPosition: {x: 0, y: 21.490028}
-    canvasZoom: 0.67000026
+    canvasScrollPosition: {x: 92.77377, y: 1171.4009}
+    canvasZoom: 1.15
   - id: 294
     fields:
     - title: Title
