@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 using System.Collections.Generic;
 using System.Linq;
@@ -86,7 +86,8 @@ public class TachieActor : MonoBehaviour
 
     private void Awake()
     {
-        BuildBodyModes();
+        // Controller 可能較早 Awake，已套用的服裝不可再被預設值覆蓋。
+        if (bodyModeDict == null) BuildBodyModes();
         CacheBodyTransform();
     }
 
@@ -176,9 +177,14 @@ public class TachieActor : MonoBehaviour
         UpdateLayerSprite(list, bodyImage, currentBodyName);
     }
 
-    /// <summary>
-    /// 切換身體 mode，並立刻用目前的 body ID 在新 mode 重新判定一次圖片。
-    /// </summary>
+    /// <summary>開新遊戲或讀入無服裝紀錄的存檔時，回到第一個有效模式。</summary>
+    public void ResetBodyMode()
+    {
+        if (bodyModeDict == null) BuildBodyModes();
+        if (bodyModeOrder.Count > 0) SetMode(bodyModeOrder[0]);
+    }
+
+    /// <summary>切換身體 mode，並立刻用目前的 body ID 在新 mode 重新判定一次圖片。</summary>
     public void SetMode(string modeName)
     {
         if (bodyModeDict == null) BuildBodyModes();

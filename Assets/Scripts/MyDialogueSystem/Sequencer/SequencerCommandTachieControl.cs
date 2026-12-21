@@ -51,6 +51,21 @@ namespace PixelCrushers.DialogueSystem.SequencerCommands
 
         public void Awake()
         {
+            // 舊換裝腳本沿用原參數，即使場景沒有立繪也能寫入共用服裝。
+            string action = GetParameter(0);
+            if (IsAction(action, "Mode"))
+            {
+                BodyModeCommands.Set(GetParameter(1), GetParameter(2));
+                Stop();
+                return;
+            }
+            if (IsAction(action, "ModeAll"))
+            {
+                BodyModeCommands.SetAll(GetParameter(1));
+                Stop();
+                return;
+            }
+
             if (TachieController.Instance == null)
             {
                 Debug.LogWarning("[TachieControl] 場景中找不到 TachieController 實例。");
@@ -58,7 +73,6 @@ namespace PixelCrushers.DialogueSystem.SequencerCommands
                 return;
             }
 
-            string action = GetParameter(0);
             string actorID = GetParameter(1);
 
             // --- 1. 顯示/隱藏 (優化邏輯) ---
@@ -111,11 +125,6 @@ namespace PixelCrushers.DialogueSystem.SequencerCommands
             else if (IsAction(action, "Body")) TachieController.Instance.ChangeBody(actorID, GetParameter(2));
             else if (IsAction(action, "Expression", "Expr")) TachieController.Instance.ChangeExpression(actorID, GetParameter(2));
 
-            // --- 4.5 身體 mode 切換 ---
-            // Mode: TachieControl(Mode, 角色ID或群組, 模式名) -> 切該對象的 mode（連動群組一起）
-            else if (IsAction(action, "Mode")) TachieController.Instance.SetMode(actorID, GetParameter(2));
-            // ModeAll: TachieControl(ModeAll, 模式名) -> 所有角色一起切，模式名在參數1
-            else if (IsAction(action, "ModeAll")) TachieController.Instance.SetModeAll(GetParameter(1));
             // --- 4.6 縮放與嚇到 ---
             // Small: TachieControl(Small, Sister, duration)
             else if (IsAction(action, "Small")) TachieController.Instance.ScaleSmall(actorID, GetParameterAsFloat(2, -1f));

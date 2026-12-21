@@ -4,14 +4,12 @@ using System.Collections.Generic;
 /// 視覺 mode 的真相來源（Model，純 C# 類別，由 GameStatusService 持有）。
 ///
 /// 管理三種「呈現變體」狀態：
-/// 1. Tachie 各角色的 body mode —— 以 override map 記錄（characterID → mode），
-///    只記「被明確設定過」的角色；沒有 entry 的角色由 TachieActor 自己的預設 mode 處理。
+/// 1. 立繪與 Spine 共用的角色 Body Mode，只記錄明確指定的服裝。
+///    沒有紀錄時，立繪和各個 Spine 分別使用自己的預設。
 /// 2. 全域 BG mode
 /// 3. 全域 CG mode
 ///
-/// 場景上的 TachieController / CGController 是「視圖」，切 mode 時寫回本 Model，
-/// 並在場景初始化 / 讀檔（OnGameStatusLoaded）時從本 Model 讀回套用。
-/// 這樣 mode 才能跨場景維持，並被存檔保存。
+/// 換裝指令寫入本 Model，立繪與 Spine 監聽變更，並在初始化及讀檔時讀回套用。
 /// </summary>
 public class VisualModeModel
 {
@@ -25,13 +23,28 @@ public class VisualModeModel
     public string CgMode { get; private set; } = DEFAULT_MODE;
 
     // ==========================================================
-    // Tachie body mode
+    // 立繪與 Spine 共用的 Body Mode
     // ==========================================================
+
+    // 只通知一般換裝與清除。讀檔及新遊戲由 OnGameStatusLoaded 統一刷新。
+    public event System.Action<string> OnBodyModeChanged;
 
     public void SetBodyMode(string characterID, string mode)
     {
-        if (string.IsNullOrEmpty(characterID) || string.IsNullOrEmpty(mode)) return;
+        if (string.IsNullOrWhiteSpace(characterID) || string.IsNullOrWhiteSpace(mode)) return;
+        if (_bodyModes.TryGetValue(characterID, out var current) &&
+            string.Equals(current, mode, System.StringComparison.OrdinalIgnoreCase)) return;
         _bodyModes[characterID] = mode;
+        OnBodyModeChanged?.Invoke(characterID);
+    }
+
+    /// <summary>沒有場景角色名單時，套用到所有女主角與已有服裝紀錄的角色。</summary>
+    public void SetBodyModeAll(IEnumerable<string> heroineIDs, string mode)
+    {
+        // 通知期間可能修改字典，先取得這次換裝的角色清單。
+        var ids = new HashSet<string>(_bodyModes.Keys, _bodyModes.Comparer);
+        ids.UnionWith(heroineIDs);
+        foreach (var id in ids) SetBodyMode(id, mode);
     }
 
     public bool TryGetBodyMode(string characterID, out string mode)
@@ -44,7 +57,7 @@ public class VisualModeModel
     public void ClearBodyMode(string characterID)
     {
         if (string.IsNullOrEmpty(characterID)) return;
-        _bodyModes.Remove(characterID);
+        if (_bodyModes.Remove(characterID)) OnBodyModeChanged?.Invoke(characterID);
     }
 
     // ==========================================================

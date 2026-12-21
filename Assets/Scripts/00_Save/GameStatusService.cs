@@ -60,7 +60,6 @@ public class GameStatusService : MonoBehaviour
     public TimeSystemModel Time { get; private set; }
     public SceneActionQueueModel SceneActionQueue { get; private set; }
     public TimedNormalRareRouterModel TimedRouters { get; private set; }
-    public SpineSkinStateModel SpineSkins { get; private set; }
     public ShopStatusModel ShopStatus { get; private set; }
     public PendingDeliveryModel PendingDelivery { get; private set; }
     public ProgressFlagModel ProgressFlags { get; private set; }// 進度開關模型
@@ -79,7 +78,7 @@ public class GameStatusService : MonoBehaviour
     public HeroineScheduleMode ActiveHeroineScheduleMode { get; private set; }
     public HeroineFlagScheduleModel HeroineFlagSchedule { get; private set; }
     public GlobalProgressModel GlobalProgress { get; private set; } // 全域進度（跨存檔）
-    public VisualModeModel VisualMode { get; private set; } // 視覺 mode（Tachie body mode + 全域 BG/CG mode）
+    public VisualModeModel VisualMode { get; private set; } // 立繪與 Spine 共用角色服裝，BG/CG 各自保存全域模式
 
     // ==========================================================
     // 公開的 Config 存取點 (讓 Manager 讀取)
@@ -167,7 +166,6 @@ public class GameStatusService : MonoBehaviour
         PendingDelivery = new PendingDeliveryModel();
         StatusEffectModel = new ProtagonistStatusEffectModel();
         VisualMode = new VisualModeModel(); // 視覺 mode（無依賴）
-        SpineSkins = new SpineSkinStateModel();
 
         // TimeSystemModel: 注入 TimeConfig
         Time = new TimeSystemModel(timeConfig);
@@ -396,7 +394,6 @@ public class GameStatusService : MonoBehaviour
         HeroineFlagSchedule?.InitializeNewGame();
 
         VisualMode.NewGame();// 視覺 mode 回歸預設
-        SpineSkins.NewGame(); // 清除外觀選擇，接收器回到各自預設
 
         NotifyGameStatusLoaded();//通知所有系統，數據已重置完畢
 

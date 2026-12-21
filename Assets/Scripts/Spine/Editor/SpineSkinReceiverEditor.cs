@@ -9,7 +9,7 @@ public class SpineSkinReceiverEditor : Editor
     private bool showPlayModeSettings;
     private readonly List<string> skinNames = new List<string>();
     private readonly HashSet<string> selectedSkinNames = new HashSet<string>(System.StringComparer.Ordinal);
-    private readonly HashSet<string> groupIDs = new HashSet<string>(System.StringComparer.Ordinal);
+    private readonly HashSet<string> groupIDs = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
 
     private void OnEnable()
     {
@@ -59,13 +59,13 @@ public class SpineSkinReceiverEditor : Editor
 
         serializedObject.Update();
         EditorGUILayout.PropertyField(serializedObject.FindProperty("skeletonAnimation"), new GUIContent("Spine 目標"));
-        EditorGUILayout.PropertyField(serializedObject.FindProperty("receiverID"), new GUIContent("接收器 ID"));
-        EditorGUILayout.HelpBox("組合採整組取代。未指定保存狀態或找不到組合時使用自身預設。請勿讓其他換裝元件同時控制同一個 Spine。", MessageType.Info);
+        EditorGUILayout.PropertyField(serializedObject.FindProperty("receiverID"), new GUIContent("角色 ID"));
+        EditorGUILayout.HelpBox("角色 ID 填立繪的 Character ID（例如 Sister），組合 ID 填 Body Mode（例如 Uniform）。兩者不分大小寫。角色 ID 留空、尚未指定服裝或找不到組合時，使用自身預設。", MessageType.Info);
 
         var defaults = serializedObject.FindProperty("defaultPresetID");
         EditorGUILayout.PropertyField(defaults, new GUIContent("預設／預覽組合 ID"));
         DrawPresetPopup(defaults);
-        EditorGUILayout.HelpBox("組合 ID 留空時使用手動清單。此起始設定會保留到直接試玩；遊戲保存狀態優先。", MessageType.None);
+        EditorGUILayout.HelpBox("預設組合 ID 留空時使用手動清單。每次換裝整組取代，請勿讓其他換裝元件同時控制此 Spine。", MessageType.None);
 
         var data = receiver.DataAsset != null ? receiver.DataAsset.GetSkeletonData(true) : null;
         skinNames.Clear();
@@ -118,10 +118,10 @@ public class SpineSkinReceiverEditor : Editor
     private void DrawStatus()
     {
         EditorGUILayout.Space();
-        EditorGUILayout.LabelField("本次接收的組合 ID", receiver.RequestedPresetID ?? "（無）");
+        EditorGUILayout.LabelField("角色 Body Mode", receiver.RequestedPresetID ?? "（無）");
         EditorGUILayout.LabelField("目前顯示來源", receiver.DisplaySource ?? "（尚未初始化）");
         EditorGUILayout.LabelField("實際合成的 skin", receiver.ActiveSkins ?? "", EditorStyles.wordWrappedLabel);
-        if (Application.IsPlaying(receiver.gameObject) && GUILayout.Button("立即讀取最新保存狀態"))
+        if (Application.IsPlaying(receiver.gameObject) && GUILayout.Button("重新讀取角色 Body Mode"))
         {
             receiver.RefreshFromState();
             SceneView.RepaintAll();
@@ -133,14 +133,16 @@ public class SpineSkinReceiverEditor : Editor
         var groups = serializedObject.FindProperty("groups");
         var labels = new List<string> { "手動清單" };
         var values = new List<string> { "" };
+        groupIDs.Clear();
+        int selected = string.IsNullOrEmpty(defaults.stringValue) ? 0 : -1;
         for (int i = 0; i < groups.arraySize; i++)
         {
             string id = groups.GetArrayElementAtIndex(i).FindPropertyRelative("id").stringValue;
-            if (string.IsNullOrWhiteSpace(id) || values.Contains(id)) continue;
+            if (string.IsNullOrWhiteSpace(id) || !groupIDs.Add(id)) continue;
+            if (groupIDs.Comparer.Equals(id, defaults.stringValue)) selected = values.Count;
             labels.Add(id);
             values.Add(id);
         }
-        int selected = values.IndexOf(defaults.stringValue);
         EditorGUI.BeginChangeCheck();
         int next = EditorGUILayout.Popup("依 ID 選擇", selected, labels.ToArray());
         if (EditorGUI.EndChangeCheck() && next >= 0) defaults.stringValue = values[next];

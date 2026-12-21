@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
 using DG.Tweening;
@@ -19,6 +19,7 @@ public class TachieController : MonoBehaviour
 {
     // Singleton Instance單例
     public static TachieController Instance { get; private set; }
+    private GameStatusService service;
 
     [Header("角色清單 (手動拉入場景中的 Actor)")]
     public List<TachieActor> actorList = new List<TachieActor>();
@@ -45,6 +46,7 @@ public class TachieController : MonoBehaviour
 
     // 內部查詢字典：Key = characterID, Value = TachieActor(不分大小寫)
     private Dictionary<string, TachieActor> actorDict = new Dictionary<string, TachieActor>(System.StringComparer.OrdinalIgnoreCase);
+    internal IReadOnlyCollection<string> ActorIDs => actorDict.Keys;
 
     // 連動查詢字典：Key = groupName, Value = 群組內所有角色ID列表
     private Dictionary<string, List<string>> groupDict = new Dictionary<string, List<string>>(System.StringComparer.OrdinalIgnoreCase);
@@ -70,36 +72,43 @@ public class TachieController : MonoBehaviour
         // DontDestroyOnLoad(gameObject);
 
         InitActors();
+        BindService();
+    }
 
-        // 從 Model 套用各角色 body mode（處理一般場景切換：此時 Model 已是最新）
+    // 直接試玩時，服務可能比立繪晚載入。換裝前也要能補上訂閱。
+    internal void BindService()
+    {
+        if (service != null) return;
+        service = GameStatusService.Instance;
+        if (service == null || service.VisualMode == null)
+        {
+            service = null;
+            return;
+        }
+        service.VisualMode.OnBodyModeChanged += ApplyModeFromModel;
+        service.OnGameStatusLoaded += ApplyModesFromModel;
         ApplyModesFromModel();
-
-        // 訂閱讀檔事件：讀檔時 Model 會在場景載入「之後」才被填好，需在事件中重套一次
-        if (GameStatusService.Instance != null)
-            GameStatusService.Instance.OnGameStatusLoaded += ApplyModesFromModel;
     }
 
     private void OnDestroy()
     {
-        if (GameStatusService.Instance != null)
-            GameStatusService.Instance.OnGameStatusLoaded -= ApplyModesFromModel;
+        if (Instance == this) Instance = null;
+        if (ReferenceEquals(service, null)) return;
+        service.VisualMode.OnBodyModeChanged -= ApplyModeFromModel;
+        service.OnGameStatusLoaded -= ApplyModesFromModel;
     }
 
-    /// <summary>
-    /// 從 VisualModeModel 讀回各角色的 body mode 並套用。
-    /// 只有「被明確設定過」的角色會有 entry；其餘維持各自 prefab 的預設 mode。
-    /// </summary>
+    /// <summary>切換場景、讀檔或開新遊戲時，沒有服裝紀錄的角色也要重設。</summary>
     private void ApplyModesFromModel()
     {
-        var svc = GameStatusService.Instance;
-        if (svc == null || svc.VisualMode == null) return;
+        foreach (var id in actorDict.Keys) ApplyModeFromModel(id);
+    }
 
-        foreach (var actor in actorList)
-        {
-            if (actor == null) continue;
-            if (svc.VisualMode.TryGetBodyMode(actor.characterID, out string mode))
-                actor.SetMode(mode);
-        }
+    private void ApplyModeFromModel(string id)
+    {
+        if (!actorDict.TryGetValue(id, out var actor) || actor == null) return;
+        if (service.VisualMode.TryGetBodyMode(id, out string mode)) actor.SetMode(mode);
+        else actor.ResetBodyMode();
     }
 
     private void InitActors()
@@ -153,7 +162,7 @@ public class TachieController : MonoBehaviour
     /// <summary>
     /// 解析 ID：如果是群組名稱，回傳群組內所有成員 ID；如果是角色 ID，只回傳該角色自己。
     /// </summary>
-    private List<string> ResolveIDs(string id)
+    internal IReadOnlyList<string> ResolveIDs(string id)
     {
         // 優先查群組
         if (groupDict.TryGetValue(id, out var members))
@@ -260,29 +269,19 @@ public class TachieController : MonoBehaviour
         ExecuteAppearance(id, linkId => GetActor(linkId)?.ChangeBody(bodyName));
     }
 
-    // --- 3.2 切換身體 mode (有連動) ---
-    // 切 mode 後會立刻用目前 body ID 在新 mode 重新判定圖片；
-    // 新 mode 沒有對應 ID → 退回該 mode 第一順位圖片。
-    // 同時寫回 VisualModeModel，讓 mode 能跨場景維持並被存檔保存。
-    public void SetMode(string id, string modeName)
+    // --- 3.2 保留舊版換裝入口，統一交給 BodyModeCommands ---
+    public void SetMode(string id, string modeName) => BodyModeCommands.Set(id, modeName);
+    public void SetModeAll(string modeName) => BodyModeCommands.SetAll(modeName);
+
+    // 僅供沒有 GameStatusService 的立繪測試場景使用。
+    internal void SetLocalMode(string id, string modeName)
     {
-        ExecuteAppearance(id, linkId =>
-        {
-            GetActor(linkId)?.SetMode(modeName);
-            // 即使該角色不在目前場景 (GetActor 為 null)，仍寫進 Model，
-            // 之後該角色所在場景載入時會自動套用。
-            GameStatusService.Instance?.VisualMode.SetBodyMode(linkId, modeName);
-        });
+        ExecuteAppearance(id, linkId => GetActor(linkId)?.SetMode(modeName));
     }
 
-    // 一次把所有角色切到同一個 mode（沒有該 mode 的角色會自行略過並警告）
-    public void SetModeAll(string modeName)
+    internal void SetLocalModeAll(string modeName)
     {
-        foreach (var actor in actorDict.Values)
-        {
-            actor.SetMode(modeName);
-            GameStatusService.Instance?.VisualMode.SetBodyMode(actor.characterID, modeName);
-        }
+        foreach (var actor in actorDict.Values) actor.SetMode(modeName);
     }
 
     // --- 3.5 套用表情預設 (有連動) ---

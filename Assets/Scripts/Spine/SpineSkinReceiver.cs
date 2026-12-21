@@ -4,7 +4,7 @@ using Spine;
 using Spine.Unity;
 using UnityEngine;
 
-/// <summary>將保存的外觀 ID 轉成此 Spine 的本地 skin 組合；所有套用皆整組取代。</summary>
+/// <summary>依角色的 Body Mode 選擇本地 skin 組合，每次整組取代。</summary>
 [ExecuteAlways]
 [DisallowMultipleComponent]
 public class SpineSkinReceiver : MonoBehaviour
@@ -17,7 +17,7 @@ public class SpineSkinReceiver : MonoBehaviour
     }
 
     [SerializeField] private SkeletonAnimation skeletonAnimation;
-    [Tooltip("可與其他場景或其他物件共用；相同 ID 讀取同一份外觀狀態，區分大小寫。")]
+    [Tooltip("填入立繪角色 ID，例如 Sister。留空只使用自身預設。")]
     [SerializeField] private string receiverID;
     [Tooltip("留空使用下方手動清單；填入本地組合 ID 時，該組合也是編輯預覽與直接試玩的預設。")]
     [SerializeField] private string defaultPresetID;
@@ -30,7 +30,7 @@ public class SpineSkinReceiver : MonoBehaviour
     public SkeletonDataAsset DataAsset => skeletonAnimation != null ? skeletonAnimation.skeletonDataAsset : null;
 
     private GameStatusService service;
-    private SpineSkinStateModel model;
+    private VisualModeModel model;
     private SkeletonAnimation subscribedAnimation;
     private Skeleton appliedSkeleton;
     private string appliedReceiverID;
@@ -50,7 +50,6 @@ public class SpineSkinReceiver : MonoBehaviour
     {
         if (skeletonAnimation == null) skeletonAnimation = GetComponent<SkeletonAnimation>();
         BindAnimation();
-        BindService();
         RefreshFromState();
     }
 
@@ -87,41 +86,42 @@ public class SpineSkinReceiver : MonoBehaviour
     private void HandleAnimationRebuild(ISkeletonAnimation animation)
     {
         dirty = true;
-        // Spine 重建時保留本次顯示選擇，不提前消費僅供下次進場的狀態。
+        // Spine 重建時重新合成目前的組合。
         if (!applying) ApplySelection();
     }
 
     private bool BindService()
     {
         var next = IsPlaying ? GameStatusService.Instance : null;
-        if (ReferenceEquals(service, next) && ReferenceEquals(model, next != null ? next.SpineSkins : null)) return false;
+        var nextModel = next != null ? next.VisualMode : null;
+        if (ReferenceEquals(service, next) && ReferenceEquals(model, nextModel)) return false;
         UnbindService();
         service = next;
-        model = service != null ? service.SpineSkins : null;
+        model = nextModel;
         if (service != null) service.OnGameStatusLoaded += RefreshFromState;
-        if (model != null) model.OnApplyRequested += HandleApplyRequested;
+        if (model != null) model.OnBodyModeChanged += HandleBodyModeChanged;
         return true;
     }
 
     private void UnbindService()
     {
         if (!ReferenceEquals(service, null)) service.OnGameStatusLoaded -= RefreshFromState;
-        if (model != null) model.OnApplyRequested -= HandleApplyRequested;
+        if (model != null) model.OnBodyModeChanged -= HandleBodyModeChanged;
         service = null;
         model = null;
     }
 
-    private void HandleApplyRequested(string id)
+    private void HandleBodyModeChanged(string id)
     {
-        if (string.Equals(id, receiverID, StringComparison.Ordinal)) RefreshFromState();
+        if (string.Equals(id, receiverID, StringComparison.OrdinalIgnoreCase)) RefreshFromState();
     }
 
-    /// <summary>讀取最新保存狀態；也可供 UnityEvent 手動要求立即刷新。</summary>
+    /// <summary>讀取角色的 Body Mode，也可供 UnityEvent 手動要求立即刷新。</summary>
     public void RefreshFromState()
     {
         BindService();
         RequestedPresetID = null;
-        if (IsPlaying && model != null && model.TryGetPreset(receiverID, out string id)) RequestedPresetID = id;
+        if (model != null && model.TryGetBodyMode(receiverID, out string mode)) RequestedPresetID = mode;
         appliedReceiverID = receiverID;
         dirty = true;
         ApplySelection();
@@ -138,11 +138,11 @@ public class SpineSkinReceiver : MonoBehaviour
 
     private SkinGroup FindGroup(string id)
     {
-        if (string.IsNullOrEmpty(id) || groups == null) return null;
+        if (string.IsNullOrWhiteSpace(id) || groups == null) return null;
         SkinGroup found = null;
         foreach (var group in groups)
         {
-            if (group == null || !string.Equals(group.id, id, StringComparison.Ordinal)) continue;
+            if (group == null || !string.Equals(group.id, id, StringComparison.OrdinalIgnoreCase)) continue;
             if (found != null) WarnOnce($"組合 ID「{id}」重複，使用第一組。");
             else found = group;
         }
@@ -173,9 +173,9 @@ public class SpineSkinReceiver : MonoBehaviour
             var selected = FindGroup(RequestedPresetID);
             bool hasRequest = !string.IsNullOrEmpty(RequestedPresetID);
             if (hasRequest && selected == null)
-                WarnOnce($"接收器「{receiverID}」沒有組合「{RequestedPresetID}」，使用自身預設；保存紀錄維持不變。");
+                WarnOnce($"角色「{receiverID}」的 Body Mode「{RequestedPresetID}」沒有對應的本地組合，使用自身預設。");
 
-            if (selected != null) DisplaySource = "保存狀態：" + selected.id;
+            if (selected != null) DisplaySource = "角色 Body Mode：" + selected.id;
             else
             {
                 selected = FindGroup(defaultPresetID);

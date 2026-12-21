@@ -1,19 +1,13 @@
 using HutongGames.PlayMaker;
-using UnityEngine;
-using Tooltip = HutongGames.PlayMaker.TooltipAttribute;
 
 namespace MyGame.Actions
 {
-    // 對應 Sequencer 指令 TachieControl(Mode, ...) / TachieControl(ModeAll, ...)
-    // 兩者最終都呼叫 TachieController.SetMode / SetModeAll，會自動寫回 VisualModeModel，
-    // 因此切換的 mode 會被存檔保存、跨場景維持、開新檔重置。
-
-    [ActionCategory("Tachie")]
-    [Tooltip("切換指定角色 / 連動群組的身體 mode（服裝變體）。會立刻重新判定圖片並寫回存檔。")]
-    public class TachieSetBodyMode : FsmStateAction
+    [ActionCategory("Visual Mode")]
+    [Tooltip("切換角色服裝，立繪與 Spine 共用。沒有立繪時可直接指定角色 ID。")]
+    public class SetBodyMode : FsmStateAction
     {
         [RequiredField]
-        [Tooltip("角色 ID 或連動群組名")]
+        [Tooltip("角色 ID（例如 Sister）或目前立繪場景定義的連動群組名")]
         public FsmString idOrGroup;
 
         [RequiredField]
@@ -28,20 +22,14 @@ namespace MyGame.Actions
 
         public override void OnEnter()
         {
-            if (TachieController.Instance == null)
-                Debug.LogWarning("[TachieSetBodyMode] 場景中找不到 TachieController 實例。");
-            else if (string.IsNullOrEmpty(idOrGroup.Value) || string.IsNullOrEmpty(modeName.Value))
-                Debug.LogWarning("[TachieSetBodyMode] idOrGroup 或 modeName 未設定。");
-            else
-                TachieController.Instance.SetMode(idOrGroup.Value, modeName.Value);
-
+            BodyModeCommands.Set(idOrGroup?.Value, modeName?.Value);
             Finish();
         }
     }
 
-    [ActionCategory("Tachie")]
-    [Tooltip("把所有角色一起切換到同一個身體 mode。會寫回存檔。")]
-    public class TachieSetBodyModeAll : FsmStateAction
+    [ActionCategory("Visual Mode")]
+    [Tooltip("切換所有立繪角色的服裝。無立繪名單時套用到所有女主角及已有服裝紀錄的角色。")]
+    public class SetBodyModeAll : FsmStateAction
     {
         [RequiredField]
         [Tooltip("要切換到的 mode 名稱")]
@@ -54,14 +42,17 @@ namespace MyGame.Actions
 
         public override void OnEnter()
         {
-            if (TachieController.Instance == null)
-                Debug.LogWarning("[TachieSetBodyModeAll] 場景中找不到 TachieController 實例。");
-            else if (string.IsNullOrEmpty(modeName.Value))
-                Debug.LogWarning("[TachieSetBodyModeAll] modeName 未設定。");
-            else
-                TachieController.Instance.SetModeAll(modeName.Value);
-
+            BodyModeCommands.SetAll(modeName?.Value);
             Finish();
         }
     }
+
+    // 保留既有 FSM 序列化的型別名稱與公開參數。
+    [ActionCategory("Tachie")]
+    [Tooltip("相容舊 FSM。新流程請使用 Visual Mode 分類的 Set Body Mode。")]
+    public class TachieSetBodyMode : SetBodyMode { }
+
+    [ActionCategory("Tachie")]
+    [Tooltip("相容舊 FSM。新流程請使用 Visual Mode 分類的 Set Body Mode All。")]
+    public class TachieSetBodyModeAll : SetBodyModeAll { }
 }
