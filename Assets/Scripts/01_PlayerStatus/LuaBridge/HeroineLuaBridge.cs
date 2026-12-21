@@ -19,6 +19,9 @@ public class HeroineLuaBridge : MonoBehaviour
 
     void OnEnable()
     {
+        Lua.RegisterFunction(nameof(IsBodyMode), this,
+            SymbolExtensions.GetMethodInfo(() => IsBodyMode(string.Empty, string.Empty)));
+
         // 生理週期：機率為 0～1，階段名稱與 MenstrualCyclePhase 一致。
         Lua.RegisterFunction("GetCyclePhase", this,
             SymbolExtensions.GetMethodInfo(() => GetCyclePhase(string.Empty)));
@@ -157,6 +160,7 @@ public class HeroineLuaBridge : MonoBehaviour
 
     void OnDisable()
     {
+        Lua.UnregisterFunction(nameof(IsBodyMode));
         Lua.UnregisterFunction("GetCyclePhase");
         Lua.UnregisterFunction("GetCyclePhaseDay");
         Lua.UnregisterFunction("GetCycleDay");
@@ -239,6 +243,16 @@ public class HeroineLuaBridge : MonoBehaviour
         if (model == null)
             Debug.LogWarning($"[HeroineLuaBridge] 找不到 HeroineID: {heroineID}");
         return model;
+    }
+
+    /// <summary>Conditions：IsBodyMode("Sister", "Weekend")。只查共用服裝紀錄，未指定時不採用個別立繪或 Spine 的預設。</summary>
+    public bool IsBodyMode(string characterID, string mode)
+    {
+        if (string.IsNullOrWhiteSpace(characterID) || string.IsNullOrWhiteSpace(mode)) return false;
+        var service = GameStatusService.Instance;
+        return service != null && service.VisualMode != null &&
+               service.VisualMode.TryGetBodyMode(characterID, out string current) &&
+               string.Equals(current, mode, System.StringComparison.OrdinalIgnoreCase);
     }
 
     // 生理週期：只有明確呼叫 TryConceive 才擲骰；手動設定受精可用
