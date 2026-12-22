@@ -31,6 +31,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using PixelCrushers.DialogueSystem;
+using PixelCrushers.DialogueSystem.SequencerCommands;
 
 namespace PixelCrushers.DialogueSystem
 {
@@ -75,6 +76,7 @@ namespace PixelCrushers.DialogueSystem
 
         public override void OnDisable()
         {
+            ClearTimedSubtitle();
             EndChoiceConversation();
             base.OnDisable();
         }
@@ -116,6 +118,7 @@ namespace PixelCrushers.DialogueSystem
 
         public override void Close()
         {
+            ClearTimedSubtitle();
             // Queue 即使保留畫面，也不可繼承上一段的倒數或接管要求。
             EndChoiceConversation();
             // 即使 Queue 交接保留畫面，也不能把上一段的還原記錄帶進下一段。
@@ -133,16 +136,105 @@ namespace PixelCrushers.DialogueSystem
             base.Close();
         }
 
+        // 原生順序為 ShowSubtitle → SetupContinueButton → PlaySequence。
+        // 預先關閉當句按鈕，避免它隨父面板啟用，也避免排入幀末顯示。正式鎖仍由指令持有。
+        private Subtitle timedSubtitle;
+        private int timedWaitCount;
+        private UnityEngine.UI.Image suppressedMask;
+        private CanvasGroup suppressedPanel;
+
+        public override void ShowSubtitle(Subtitle subtitle)
+        {
+            if (subtitle != null && ReferenceEquals(subtitle, DialogueManager.currentConversationState?.subtitle))
+            {
+                if (timedSubtitle != null && !ReferenceEquals(timedSubtitle, subtitle)) ClearTimedSubtitle();
+                if (SequencerCommandContinueButton.HasImmediateTimedWait(subtitle.sequence))
+                    PrepareTimedSubtitle(subtitle);
+            }
+            base.ShowSubtitle(subtitle);
+        }
+
+        public override void ShowContinueButton(Subtitle subtitle)
+        {
+            if (subtitle != null && ReferenceEquals(timedSubtitle, subtitle)) return;
+            base.ShowContinueButton(subtitle);
+        }
+
+        private void PrepareTimedSubtitle(Subtitle subtitle)
+        {
+            if (ReferenceEquals(timedSubtitle, subtitle)) return;
+            ClearTimedSubtitle();
+            timedSubtitle = subtitle;
+            var subtitlePanel = conversationUIElements.standardSubtitleControls.GetPanel(subtitle, out var actor);
+            if (subtitlePanel == null) return;
+            subtitlePanel.HideContinueButton();
+
+            // 以實際選到的面板為準，避免角色改用共用框時穿透到場景。
+            if (actor == null || actor.standardDialogueUISettings.customSubtitlePanel != subtitlePanel) return;
+            var root = subtitlePanel.panel;
+            if (root != null && root.TryGetComponent<CanvasGroup>(out var group) && group.blocksRaycasts)
+            {
+                suppressedPanel = group;
+                group.blocksRaycasts = false;
+            }
+
+            // 主框直屬的透明點擊區獨立於字幕按鈕，現有 Prefab 名稱尾端有空白。
+            var main = conversationUIElements.mainPanel;
+            if (main == null) return;
+            foreach (Transform child in main.transform)
+            {
+                if (child.name.TrimEnd() != "FullScreenMask&ContinueButton") continue;
+                if (child.TryGetComponent<UnityEngine.UI.Image>(out var mask) && mask.raycastTarget)
+                {
+                    suppressedMask = mask;
+                    mask.raycastTarget = false;
+                }
+                break;
+            }
+        }
+
+        internal void BeginTimedWait(Subtitle subtitle)
+        {
+            // 無字幕、延遲命令與動態參數到這裡才接手。同句多個計時共用一次還原。
+            PrepareTimedSubtitle(subtitle);
+            timedWaitCount++;
+        }
+
+        internal void EndTimedWait(Subtitle subtitle)
+        {
+            if (!ReferenceEquals(timedSubtitle, subtitle) || timedWaitCount == 0) return;
+            timedWaitCount--;
+            if (timedWaitCount == 0) ClearTimedSubtitle();
+        }
+
+        private void ClearTimedSubtitle()
+        {
+            timedSubtitle = null;
+            timedWaitCount = 0;
+            // 只還原本次確實關閉的目標，保留原本就不攔截的設定。
+            if (suppressedMask != null) suppressedMask.raycastTarget = true;
+            if (suppressedPanel != null) suppressedPanel.blocksRaycasts = true;
+            suppressedMask = null;
+            suppressedPanel = null;
+        }
+
+        public override void HideSubtitle(Subtitle subtitle)
+        {
+            if (ReferenceEquals(timedSubtitle, subtitle)) ClearTimedSubtitle();
+            base.HideSubtitle(subtitle);
+        }
+
         public override void OnContinueConversation()
         {
             // 全螢幕點擊區與快捷鍵也會送出 UI 繼續要求，不能只隱藏繼續鈕。
             // 同時遵守演出鎖與自動對話鎖；計時完成走 Sequence 結束，不經此處。
-            if (NhkUISubtitlePanel.IsContinueButtonLocked) return;
+            if (timedSubtitle != null || NhkUISubtitlePanel.IsContinueButtonLocked) return;
             base.OnContinueConversation();
         }
 
         public override void CloseImmediately()
         {
+            ClearTimedSubtitle();
             EndChoiceConversation();
             NhkUISubtitlePanel.ResetHiddenPanels();
             NhkAutoDialogueBridge.Find()?.DisableWaitModes();

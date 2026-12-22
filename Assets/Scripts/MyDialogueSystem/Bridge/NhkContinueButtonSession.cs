@@ -16,6 +16,7 @@ namespace PixelCrushers.DialogueSystem
         private readonly Action stopCommand;
         private State state;
         private bool heldLock;
+        private NhkDialogueUI timedUI;
         private bool buttonRequested;
         private NhkAutoDialogueBridge pausedAuto;
         private int pausedAutoGeneration;
@@ -38,11 +39,16 @@ namespace PixelCrushers.DialogueSystem
 
         public bool CanShowButton => IsCurrentLine && view.dialogueUI is AbstractDialogueUI;
 
-        public void Lock()
+        public void Lock(bool timedContinue = false)
         {
             if (state == State.Finished || heldLock) return;
             heldLock = true;
             NhkUISubtitlePanel.PushContinueButtonLock();
+            if (timedContinue && IsCurrentLine && view.dialogueUI is NhkDialogueUI ui)
+            {
+                timedUI = ui;
+                timedUI.BeginTimedWait(subtitle);
+            }
         }
 
         /// <summary>條件完成；統一延到 Tick 處理，避免零秒在 Awake 中跳句或被當句初始化覆蓋。</summary>
@@ -146,6 +152,8 @@ namespace PixelCrushers.DialogueSystem
             if (!heldLock) return;
             heldLock = false;
             NhkUISubtitlePanel.PopContinueButtonLock();
+            if (timedUI != null) timedUI.EndTimedWait(subtitle);
+            timedUI = null;
         }
 
         public void Dispose()

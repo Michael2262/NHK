@@ -610,6 +610,68 @@ public class AddAwakeAction : FsmStateAction
     }
 }
 
+namespace MyGame.Actions
+{
+    [ActionCategory("Heroine Status")]
+    [Tooltip("進入 State 時檢查一次女主角的 CurrentSleepState，送出對應的睡眠狀態事件。")]
+    public class CheckCurrentSleepState : FsmStateAction
+    {
+        [RequiredField] public FsmString heroineID;
+
+        [Header("Route Events")]
+        public FsmEvent wakeEvent;
+        public FsmEvent dazedEvent;
+        public FsmEvent halfAwakeEvent;
+        public FsmEvent sleepEvent;
+        public FsmEvent soundSleepEvent;
+        public FsmEvent deepSleepEvent;
+
+        [Tooltip("目前睡眠狀態未指定事件時送出。留空則直接完成。")]
+        public FsmEvent defaultEvent;
+
+        [Tooltip("角色 ID 為空、找不到角色或服務尚未就緒時送出。")]
+        public FsmEvent failedEvent;
+
+        public override void Reset()
+        {
+            heroineID = null;
+            wakeEvent = null;
+            dazedEvent = null;
+            halfAwakeEvent = null;
+            sleepEvent = null;
+            soundSleepEvent = null;
+            deepSleepEvent = null;
+            defaultEvent = null;
+            failedEvent = null;
+        }
+
+        public override void OnEnter()
+        {
+            FsmEvent route = failedEvent;
+            if (HeroineActionHelper.TryGetHeroine(heroineID?.Value, out var heroine, nameof(CheckCurrentSleepState)))
+            {
+                route = heroine.CurrentSleepState switch
+                {
+                    HeroineSleepState.Wake => wakeEvent,
+                    HeroineSleepState.Dazed => dazedEvent,
+                    HeroineSleepState.HalfAwake => halfAwakeEvent,
+                    HeroineSleepState.Sleep => sleepEvent,
+                    HeroineSleepState.SoundSleep => soundSleepEvent,
+                    HeroineSleepState.DeepSleep => deepSleepEvent,
+                    _ => defaultEvent
+                };
+
+                if (FsmEvent.IsNullOrEmpty(route))
+                    route = defaultEvent;
+            }
+
+            if (!FsmEvent.IsNullOrEmpty(route))
+                Fsm.Event(route);
+            Finish();
+        }
+    }
+}
+
 // ############################################################
 //  性興味（Interest）
 // ############################################################

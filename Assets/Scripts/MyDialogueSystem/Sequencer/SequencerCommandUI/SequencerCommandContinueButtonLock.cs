@@ -61,11 +61,29 @@ namespace PixelCrushers.DialogueSystem.SequencerCommands
             Stop();
         }
 
+        // 字幕 UI 早於指令 Awake，僅預判會立即執行的有效計時命令，不提前求值 Lua 或啟動計時。
+        internal static bool HasImmediateTimedWait(string sequence)
+        {
+            if (string.IsNullOrEmpty(sequence) || !sequence.Contains("ContinueButton")) return false;
+            foreach (var command in new SequenceParser().Parse(sequence))
+            {
+                if (command.command != "ContinueButton" || command.startTime > 0 ||
+                    !string.IsNullOrEmpty(command.messageToWaitFor)) continue;
+
+                string mode = SequencerTools.GetParameter(command.parameters, 0, "").Trim().ToLowerInvariant();
+                if ((mode == "auto" || mode == "wait") &&
+                    TryGetSeconds(SequencerTools.GetParameter(command.parameters, 1), out _)) return true;
+            }
+            return false;
+        }
+
+        private static bool TryGetSeconds(string value, out float seconds) =>
+            float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out seconds) &&
+            !float.IsNaN(seconds) && !float.IsInfinity(seconds) && seconds >= 0f;
+
         private void BeginTimedWait(bool advance)
         {
-            string value = GetParameter(1, "");
-            if (!float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float seconds) ||
-                float.IsNaN(seconds) || float.IsInfinity(seconds) || seconds < 0f)
+            if (!TryGetSeconds(GetParameter(1), out float seconds))
             {
                 Debug.LogWarning("[ContinueButton] wait / auto 需要有效的非負秒數，例如 ContinueButton(wait, 3)。", this);
                 Stop();
@@ -83,7 +101,7 @@ namespace PixelCrushers.DialogueSystem.SequencerCommands
             autoAdvance = advance;
             finishTime = (double)DialogueTime.time + seconds;
             timing = true;
-            session.Lock();
+            session.Lock(timedContinue: true);
         }
 
         public void Update()
