@@ -48,6 +48,9 @@ public class LobbyUI_V2 : MonoBehaviour
     [SerializeField] private RectTransform staminaZone;
     [Tooltip("外框內的填滿圖片。請水平延展至外框內緣；程式會設為由左向右的 Filled 模式。")]
     [SerializeField] private Image staminaBarFill;
+    [InspectorName("啟用體力預覽")]
+    [Tooltip("滑鼠移入對話選項時，預覽體力條與數字。關閉後仍會正常顯示實際體力變動。")]
+    [SerializeField] private bool enableStaminaPreview = true;
 
     private GameStatusService _service;
     private ProtagonistStatusModel _protagonistModel;
@@ -60,6 +63,10 @@ public class LobbyUI_V2 : MonoBehaviour
     private float _staminaTargetWidth;
     private float _staminaStartFill;
     private float _staminaTargetFill;
+    private float _staminaDisplayFill;
+    // 記錄佇列已播放到的體力，避免結束預覽時提前顯示尚未播放的變更。
+    private int? _displayedStamina, _displayedStaminaMax;
+    private int _staminaPreviewDelta;
     private float _staminaTransitionElapsed = StaminaBarTransitionSeconds;
 
     private void Awake()
@@ -78,6 +85,7 @@ public class LobbyUI_V2 : MonoBehaviour
         if (!ReferenceEquals(_service, service)
             || !ReferenceEquals(_protagonistModel, service?.Protagonist)
             || !ReferenceEquals(_timeModel, service?.Time)) BindAndRefresh();
+        if (!enableStaminaPreview && _staminaPreviewDelta != 0) HideStaminaPreview();
         AnimateStaminaBar();
     }
     private void OnDisable()
@@ -139,7 +147,6 @@ public class LobbyUI_V2 : MonoBehaviour
         var p = _protagonistModel;
         SetText(textMoney, p != null ? $"{p.Money}G" : "—");
         SetText(textSkillPoints, p?.SkillPoints.ToString() ?? "—");
-        SetResourceText(textStamina, p?.Stamina, p?.StaminaMax);
         SetResourceText(textShootTimes, p?.ShootTimes, p?.ShootTimesMax);
         SetText(textLust, p != null ? $"{p.Lust}%" : "—");
         _cachedMoney = p?.Money ?? 0;
@@ -149,7 +156,7 @@ public class LobbyUI_V2 : MonoBehaviour
         _cachedShootTimesMax = p?.ShootTimesMax ?? 0;
         _cachedStamina = p?.Stamina ?? 0;
         _cachedStaminaMax = p?.StaminaMax ?? 0;
-        UpdateStaminaBar(_cachedStamina, _cachedStaminaMax);
+        UpdateStaminaDisplay(p?.Stamina, p?.StaminaMax);
     }
 
     private void HandleStatusChanged()
@@ -190,11 +197,11 @@ public class LobbyUI_V2 : MonoBehaviour
             QueuePreview(StatusPreviewSequencer.OrderShootTimes, textShootTimesPreview, shootDelta,
                 () => SetResourceText(textShootTimes, shoot, shootMax));
         if (staminaChanged)
-            StatusPreviewSequencer.Instance.EnqueueAction(StatusPreviewSequencer.OrderStamina, () =>
-            {
-                SetResourceText(textStamina, stamina, staminaMax);
-                UpdateStaminaBar(stamina, staminaMax);
-            }, this, StaminaBarTransitionSeconds);
+        {
+            if (_staminaPreviewDelta != 0) RefreshStaminaPreview();
+            StatusPreviewSequencer.Instance.EnqueueAction(StatusPreviewSequencer.OrderStamina,
+                () => UpdateStaminaDisplay(stamina, staminaMax), this, StaminaBarTransitionSeconds);
+        }
     }
 
     private void QueuePreview(int order, TextMeshProUGUI preview, long delta, Action applyValue)
@@ -211,6 +218,7 @@ public class LobbyUI_V2 : MonoBehaviour
     private void CancelPreviews()
     {
         StatusPreviewSequencer.CancelOwnerIfExists(this);
+        HideStaminaPreview();
         HidePreview(textMoneyPreview);
         HidePreview(textSkillPointsPreview);
         HidePreview(textLustPreview);
@@ -226,6 +234,14 @@ public class LobbyUI_V2 : MonoBehaviour
         target.color = color;
     }
 
+    private void UpdateStaminaDisplay(int? current, int? maximum)
+    {
+        _displayedStamina = current;
+        _displayedStaminaMax = maximum;
+        if (_staminaPreviewDelta == 0) SetResourceText(textStamina, current, maximum);
+        UpdateStaminaBar(current ?? 0, maximum ?? 0);
+    }
+
     private void UpdateStaminaBar(int current, int maximum)
     {
         // 低於 25 時由 0～80 線性縮放；25～100 改以 80～176 線性增長。
@@ -233,8 +249,7 @@ public class LobbyUI_V2 : MonoBehaviour
             ? StaminaZoneBaseWidth * Mathf.Clamp01((float)maximum / StaminaZoneBaseMax)
             : Mathf.Lerp(StaminaZoneBaseWidth, StaminaZoneMaxWidth,
                 Mathf.InverseLerp(StaminaZoneBaseMax, StaminaZoneWidthCap, maximum));
-        // 只限制條的顯示比例；文字仍呈現負值或超出上限的實際體力。
-        float fill = maximum > 0 ? Mathf.Clamp01((float)current / maximum) : 0f;
+        float fill = GetStaminaFill(current, maximum);
 
         if (staminaBarFill != null)
         {
@@ -259,7 +274,8 @@ public class LobbyUI_V2 : MonoBehaviour
 
         // 連續變更時從目前畫面接續，直接轉向最新目標，不堆疊動畫。
         _staminaStartWidth = staminaZone != null ? staminaZone.rect.width : width;
-        _staminaStartFill = staminaBarFill != null ? staminaBarFill.fillAmount : fill;
+        // 動畫從原本的畫面進度接續，不受預覽時的前景長度影響。
+        _staminaStartFill = _staminaDisplayFill;
         _staminaTargetWidth = width;
         _staminaTargetFill = fill;
         _staminaTransitionElapsed = 0f;
@@ -279,12 +295,14 @@ public class LobbyUI_V2 : MonoBehaviour
     {
         if (staminaZone != null)
             staminaZone.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
-        if (staminaBarFill != null)
+        _staminaDisplayFill = fill;
+        if (staminaBarFill != null && _staminaPreviewDelta == 0)
             staminaBarFill.fillAmount = fill;
     }
 
     private static void SetText(TextMeshProUGUI text, string value) { if (text != null) text.text = value; }
-    private static void SetResourceText(TextMeshProUGUI text, int? current, int? maximum)
+    private static void SetResourceText(TextMeshProUGUI text, long? current, int? maximum,
+        string negativeHex = UIColorPalette.HEX_DARK_RED)
     {
         if (text == null) return;
         if (!current.HasValue || !maximum.HasValue)
@@ -297,7 +315,7 @@ public class LobbyUI_V2 : MonoBehaviour
         text.overrideColorTags = false;
         // 色標只包住當前負值（含負號）；斜線和最大值沿用文字元件原色。
         string currentText = current.Value < 0
-            ? $"<color=#{ColorUtility.ToHtmlStringRGB(UIColorPalette.DarkRed)}>{current.Value}</color>"
+            ? $"<color=#{negativeHex}>{current.Value}</color>"
             : current.Value.ToString();
         text.text = $"{currentText}/{maximum.Value}";
     }
@@ -306,11 +324,43 @@ public class LobbyUI_V2 : MonoBehaviour
     private void RefreshTime() => UpdateTimeUI();
     private void HandleLanguageChanged(string language) => RefreshTime();
     public bool IsStaminaAffordable(int cost) => _protagonistModel != null && _protagonistModel.Stamina >= Math.Max(0, cost);
-    // 舊介面原為壓力預覽，已停用；不可把舊壓力變化自動解讀為體力變化。
+    // 舊觸發器傳入的是壓力變化，仍不解讀為體力變化。
     public void ShowStaminaPreview(int delta) { }
-    public void ShowStaminaDecreasePreview(int cost) { }
-    public void ShowStaminaIncreasePreview(int amount) { }
-    public void HideStaminaPreview() { }
+    public void ShowStaminaIncreasePreview(int amount) => ShowStaminaChangePreview(Math.Max(0, amount));
+    public void ShowStaminaDecreasePreview(int cost) => ShowStaminaChangePreview(-Math.Max(0, cost));
+
+    public void ShowStaminaChangePreview(int delta)
+    {
+        if (!isActiveAndEnabled || _protagonistModel == null) return;
+        if (!enableStaminaPreview || delta == 0)
+        {
+            HideStaminaPreview();
+            return;
+        }
+        _staminaPreviewDelta = delta;
+        RefreshStaminaPreview();
+    }
+
+    // 只限制條的顯示比例；文字仍呈現負值或超出上限的實際體力。
+    private static float GetStaminaFill(long current, int maximum)
+        => maximum > 0 ? Mathf.Clamp01((float)current / maximum) : 0f;
+
+    private void RefreshStaminaPreview()
+    {
+        // 耗體不足時保留負數顯示差額，體力條仍停在零。回復預覽沿用一般加體力的上下限。
+        long preview = Math.Min(_cachedStaminaMax, (long)_cachedStamina + _staminaPreviewDelta);
+        if (_staminaPreviewDelta > 0) preview = Math.Max(ProtagonistStatusModel.StaminaMin, preview);
+        SetResourceText(textStamina, preview, _cachedStaminaMax, UIColorPalette.HEX_RED);
+        if (staminaBarFill != null) staminaBarFill.fillAmount = GetStaminaFill(preview, _cachedStaminaMax);
+    }
+
+    public void HideStaminaPreview()
+    {
+        if (_staminaPreviewDelta == 0) return;
+        _staminaPreviewDelta = 0;
+        SetResourceText(textStamina, _displayedStamina, _displayedStaminaMax);
+        if (staminaBarFill != null) staminaBarFill.fillAmount = _staminaDisplayFill;
+    }
 
     private void UpdateTimeUI()
     {

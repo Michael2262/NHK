@@ -315,7 +315,7 @@ public class ShootButtonGroup : MonoBehaviour
         if (shootButton != null) shootButton.interactable = clickable;
         if (canvasGroup != null)
         {
-            canvasGroup.alpha = visibility;
+            canvasGroup.alpha = visibility * (clickable ? 1f : 0.5f);
             canvasGroup.interactable = visible && isActiveAndEnabled && configured && !fading;
             canvasGroup.blocksRaycasts = visible && isActiveAndEnabled && configured;
         }
@@ -447,6 +447,10 @@ public class ShootButtonGroup : MonoBehaviour
             while (bindings.Count < choices.Count)
             {
                 var view = Instantiate(shootButtonPrefab, optionsContent, false);
+                // 讓選項貼齊清單平面，避免沿用 Prefab 的 Z 偏移。
+                var position = view.transform.localPosition;
+                position.z = 0f;
+                view.transform.localPosition = position;
                 view.name = shootButtonPrefab.name + "_" + (bindings.Count + 1);
                 view.Hide();
                 var binding = new SlotBinding { view = view };

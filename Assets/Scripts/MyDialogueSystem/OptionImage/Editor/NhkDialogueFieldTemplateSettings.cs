@@ -17,6 +17,7 @@ internal class NhkDialogueFieldTemplateSettings : ScriptableSingleton<NhkDialogu
         public bool dialogueDefaultsInitialized;
         public bool buttonSkinDefaultInitialized;
         public bool optionConditionsDefaultInitialized;
+        public bool staminaPreviewDefaultInitialized;
     }
 
     [SerializeField] private List<Groups> databases = new List<Groups>();
@@ -77,6 +78,16 @@ internal class NhkDialogueFieldTemplateSettings : ScriptableSingleton<NhkDialogu
                 result.buttons.Add(source != null ? new Field(source) : new Field("Option Conditions", "", FieldType.Text));
             }
             result.optionConditionsDefaultInitialized = true;
+            Persist();
+        }
+        if (result != null && !result.staminaPreviewDefaultInitialized && !EditorApplication.isPlayingOrWillChangePlaymode)
+        {
+            // 正式資料庫已有同名 Number 欄位，只補分組定義，不改寫任何節點。
+            const string name = NhkUIResponseButton.StaminaPreviewField;
+            Undo.RecordObject(this, "補入按鈕組體力預覽欄位");
+            if (Field.Lookup(result.buttons, name) == null)
+                result.buttons.Add(new Field(name, "0", FieldType.Number));
+            result.staminaPreviewDefaultInitialized = true;
             Persist();
         }
         return result;

@@ -11,8 +11,9 @@
 //       ID 空白或查不到 → 還原成預設皮膚 / 原始背景圖。
 //   (4) NG 提示：Text 欄位 "NG Conditions" 填 Dialogue System 的 Lua 條件式；成立時圖片改用 "Ng"，回應文字改為紅色。
 //       NG Conditions 優先，不受 Option Conditions 限制；"Option Image" 直接填 "Ng" 時，須通過 Option Conditions 才套用 NG 提示。
+//   (5) 體力預覽：Number 欄位 "StaminaPreview" 填整數，正數回復、負數消耗，0 或留空不顯示。
 //   NarrationFlag 支援 MyFlag、!MyFlag、not(MyFlag)；後兩者在旗標不成立時符合條件。
-// 以上都在按鈕被指派 response 時即時套用；Design-Time 按鈕會重複使用，
+// 除了滑入時才顯示的體力預覽，其他樣式在按鈕被指派 response 時即時套用。Design-Time 按鈕會重複使用，
 // 因此在 Reset()（每次選單前由 StandardUIMenuPanel 呼叫）還原，避免樣式殘留。
 //
 // 使用方式：
@@ -28,12 +29,16 @@
 
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace PixelCrushers.DialogueSystem
 {
     [AddComponentMenu("Pixel Crushers/Dialogue System/UI/Standard UI/Buttons/Nhk UI Response Button")]
-    public class NhkUIResponseButton : StandardUIResponseButton
+    public class NhkUIResponseButton : StandardUIResponseButton, IPointerEnterHandler, IPointerExitHandler
     {
+        public const string StaminaPreviewField = "StaminaPreview";
+        private static NhkUIResponseButton s_previewButton;
+
         [Header("Option Image Settings")]
         [Tooltip("顯示選項圖片的 Image（按鈕底下的子物件，平時隱藏）")]
         [SerializeField] private UnityEngine.UI.Image iconImage;
@@ -109,6 +114,7 @@ namespace PixelCrushers.DialogueSystem
             get { return base.response; }
             set
             {
+                ClearOwnStaminaPreview();
                 RestoreColorBeforeNg();
                 base.response = value;
                 m_isNg = EvaluateConditions(value, ngConditionsFieldName, false);
@@ -129,6 +135,35 @@ namespace PixelCrushers.DialogueSystem
                 UpdateNarration(value);
                 UpdateStyle(value);
             }
+        }
+
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            if (s_previewButton != null) s_previewButton.ClearOwnStaminaPreview();
+            var entry = response?.destinationEntry;
+            var lobby = LobbyUI_V2.Instance;
+            if (entry == null || lobby == null) return;
+            if (!int.TryParse(Field.LookupValue(entry.fields, StaminaPreviewField), out int delta) || delta == 0) return;
+            s_previewButton = this;
+            lobby.ShowStaminaChangePreview(delta);
+        }
+
+        public void OnPointerExit(PointerEventData eventData) => ClearOwnStaminaPreview();
+        private void OnDisable() => ClearOwnStaminaPreview();
+
+        public override void OnClick()
+        {
+            // 右鍵或倒數也可能選中滑鼠以外的按鈕。
+            if (s_previewButton != null) s_previewButton.ClearOwnStaminaPreview();
+            base.OnClick();
+        }
+
+        private void ClearOwnStaminaPreview()
+        {
+            // 回收舊按鈕時，不清除另一顆按鈕剛顯示的預覽。
+            if (s_previewButton != this) return;
+            s_previewButton = null;
+            if (LobbyUI_V2.Instance != null) LobbyUI_V2.Instance.HideStaminaPreview();
         }
 
         /// <summary>NG 顏色優先，避免後續 SetFormattedText / SetUnformattedText 蓋掉紅色。</summary>
