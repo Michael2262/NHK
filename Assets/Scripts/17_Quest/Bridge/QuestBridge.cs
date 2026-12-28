@@ -5,7 +5,7 @@ using UnityEngine;
 public sealed class QuestBridge : MonoBehaviour
 {
     [Header("目標任務")]
-    [Tooltip("拖入要操作的 Quest SO；ID 就是 SO 檔名。無參數的任務操作使用這筆任務，刷新 UI 不需要指定任務。")]
+    [Tooltip("拖入要操作的 Quest SO，ID 就是 SO 檔名。批次加一與刷新 UI 不需要指定任務。")]
     [SerializeField] private QuestDefinition targetQuest;
 
     /// <summary>供 UnityEvent 呼叫，透過單例重新挑選共用追蹤 UI 的任務清單。</summary>
@@ -55,6 +55,16 @@ public sealed class QuestBridge : MonoBehaviour
     public void IncreaseSuccessCount()
         => ChangeCount(targetQuest != null ? targetQuest.QuestID : null, true);
 
+    /// <summary>所有進行中且未領獎的任務各加一次，同一天可重複呼叫。</summary>
+    [ContextMenu("所有進行中任務成功次數 +1（無視每日限制）")]
+    public void IncreaseAllActiveSuccessCount()
+    {
+        if (!TryGetModel(out var model)) return;
+        var result = model.TryRecordAllActiveIgnoringDailyLimit();
+        if (result != QuestResult.Success)
+            Debug.LogWarning($"[QuestBridge] 進行中任務批次加一未執行：{Describe(result)}", this);
+    }
+
     [ContextMenu("成功次數 -1")]
     public void DecreaseSuccessCount()
         => ChangeCount(targetQuest != null ? targetQuest.QuestID : null, false);
@@ -83,15 +93,18 @@ public sealed class QuestBridge : MonoBehaviour
 
     private bool TryGetModel(string questID, out QuestModel model)
     {
+        if (!TryGetModel(out model)) return false;
+        if (!string.IsNullOrWhiteSpace(questID)) return true;
+        Debug.LogWarning("[QuestBridge] 請指定目標 Quest SO，或傳入有效的任務 ID。", this);
+        return false;
+    }
+
+    private bool TryGetModel(out QuestModel model)
+    {
         model = null;
         if (!Application.isPlaying)
         {
             Debug.LogWarning("[QuestBridge] 請在 Play Mode 中操作任務進度。", this);
-            return false;
-        }
-        if (string.IsNullOrWhiteSpace(questID))
-        {
-            Debug.LogWarning("[QuestBridge] 請指定目標 Quest SO，或傳入有效的任務 ID。", this);
             return false;
         }
         var service = GameStatusService.Instance;

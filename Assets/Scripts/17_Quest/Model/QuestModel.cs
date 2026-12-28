@@ -121,12 +121,19 @@ public sealed class QuestModel
         }
     }
 
-    private QuestResult CheckQuest(string questID)
+    private QuestResult CheckModel()
     {
         if (_busy) return QuestResult.Busy;
         if (LoadError != null) return QuestResult.InvalidSaveData;
         if (!_hasDatabase) return QuestResult.NotConfigured;
         if (ConfigurationError != null) return QuestResult.InvalidConfiguration;
+        return QuestResult.Success;
+    }
+
+    private QuestResult CheckQuest(string questID)
+    {
+        var result = CheckModel();
+        if (result != QuestResult.Success) return result;
         return GetDefinition(questID) == null ? QuestResult.UnknownQuest : QuestResult.Success;
     }
 
@@ -161,16 +168,39 @@ public sealed class QuestModel
         completedNow = false;
         var result = CheckRecordAction(questID, out int day);
         if (result != QuestResult.Success) return result;
-        bool completes = _progress[questID].CurrentCount + 1 == _catalog[questID].RequiredCount;
-        result = Mutate(() =>
-        {
-            var progress = _progress[questID];
-            progress.CurrentCount++;
-            progress.LastPerformedDay = day;
-            progress.IsCompleted = completes;
-        });
-        completedNow = completes;
+        result = Mutate(() => RecordSuccess(questID, day));
+        completedNow = _progress[questID].IsCompleted;
         return result;
+    }
+
+    /// <summary>所有進行中且未領獎的任務各加一次。忽略每日限制，仍記錄當日，整批只通知一次。</summary>
+    public QuestResult TryRecordAllActiveIgnoringDailyLimit()
+    {
+        var result = CheckModel();
+        if (result != QuestResult.Success) return result;
+        int day = _getDay?.Invoke() ?? -1;
+        if (day < 0) return QuestResult.NotConfigured;
+
+        var targets = new List<string>();
+        foreach (string id in _order)
+        {
+            var progress = _progress[id];
+            if (progress.IsActive && !progress.IsCompleted && !progress.IsRewarded)
+                targets.Add(id);
+        }
+        if (targets.Count == 0) return QuestResult.Success;
+        return Mutate(() =>
+        {
+            foreach (string id in targets) RecordSuccess(id, day);
+        });
+    }
+
+    private void RecordSuccess(string questID, int day)
+    {
+        var progress = _progress[questID];
+        progress.CurrentCount++;
+        progress.LastPerformedDay = day;
+        progress.IsCompleted = progress.CurrentCount == _catalog[questID].RequiredCount;
     }
 
     /// <summary>

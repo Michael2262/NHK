@@ -12,6 +12,7 @@ public static class QuestModelChecks
     {
         int failed = 0;
         Check("獨立啟停、每日限制、完成與已發獎紀錄", CheckProgress, ref failed);
+        Check("進行中任務批次加一與每日限制隔離", CheckIncreaseAllActive, ref failed);
         Check("存檔往返、切槽、新遊戲與查詢隔離", CheckSave, ref failed);
         Check("第一版進度轉換與現行存檔格式", CheckMigration, ref failed);
         Check("無效資料保護與事件重入", CheckInvalidData, ref failed);
@@ -29,7 +30,7 @@ public static class QuestModelChecks
         Check("追蹤名單排序、同日保留、撤下不補位與刷新", CheckTrackerSelection, ref failed);
         Check("追蹤項目貼紙、每日勾選與完成顯示資料", CheckTrackerPresentation, ref failed);
         Check("追蹤面板兌換提示、下輪條件與同日發放", CheckTrackerMissionHints, ref failed);
-        if (failed == 0) Debug.Log("[Quest 自我檢查] 18 組全部通過，未修改遊戲中的 Model 或任何資產。");
+        if (failed == 0) Debug.Log("[Quest 自我檢查] 19 組全部通過，未修改遊戲中的 Model 或任何資產。");
         else Debug.LogError($"[Quest 自我檢查] {failed} 組失敗，請查看前面的錯誤。");
     }
 
@@ -209,6 +210,41 @@ public static class QuestModelChecks
             model.SetActive("A", false);
             Expect(model.TryMarkRewarded("A") == QuestResult.Success, "完成後即使停用仍可記錄已發獎。");
             Expect(model.TryMarkRewarded("A") == QuestResult.AlreadyRewarded, "不可重複標記發獎。");
+        }
+    }
+
+    private static void CheckIncreaseAllActive()
+    {
+        using (var f = new Fixture())
+        {
+            var model = f.Model;
+            Expect(model.TryRecordAllActiveIgnoringDailyLimit() == QuestResult.Success
+                && model.GetProgress("A").CurrentCount == 0 && model.GetProgress("B").CurrentCount == 1,
+                "批次加一應略過未啟動的任務。");
+            model.SetActive("A", true);
+            int changes = 0;
+            var nested = QuestResult.Success;
+            model.OnChanged += () =>
+            {
+                changes++;
+                nested = model.TryRecordAllActiveIgnoringDailyLimit();
+            };
+            Expect(model.TryRecordAllActiveIgnoringDailyLimit() == QuestResult.Success
+                && changes == 1 && nested == QuestResult.Busy
+                && model.GetProgress("A").CurrentCount == 1 && model.GetProgress("B").CurrentCount == 2,
+                "整批應各加一次、只通知一次且禁止重入。");
+            Expect(model.GetProgress("A").LastPerformedDay == f.Day && model.TryRecordAction("A") == QuestResult.DailyLimit,
+                "批次應記錄當日，單項加一仍受每日限制。");
+            Expect(model.TryRecordAllActiveIgnoringDailyLimit() == QuestResult.Success && changes == 2
+                && model.GetProgress("A").IsCompleted && model.GetProgress("B").IsCompleted
+                && model.CanMarkRewarded("A") == QuestResult.Success,
+                "同日再次批次加一應可達標，獎勵仍待領取。");
+            model.TryMarkRewarded("A");
+            model.TryDecreaseSuccessCount("A");
+            int before = changes;
+            Expect(model.TryRecordAllActiveIgnoringDailyLimit() == QuestResult.Success && changes == before
+                && model.GetProgress("A").CurrentCount == 1 && model.GetProgress("B").CurrentCount == 3,
+                "已領獎後扣回及已完成的任務都應略過，無變更不通知。");
         }
     }
 

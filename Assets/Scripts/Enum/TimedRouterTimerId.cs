@@ -5,7 +5,9 @@
 public enum TimerId
 {
     Main = 0,
-    Emo = 1
+    Emo = 1,
+    LeftHand = 2,
+    RightHand = 3
 }
 
 /// <summary>

@@ -102,6 +102,23 @@ NHK 是以對話、養成與情緒系統為核心的 Unity 單機遊戲。以下
 - **Lua** 查各模組的 `LuaBridge` 與函式註冊位置。追查劇情時從 `Assets/Dialogue Data/My Dialogue Database.asset` 的正式 Conversation 核對入口、條件、腳本與後續跳轉，留意同名備份。
 - **PlayMaker** 參考 [ProgressFlagActions.cs](Assets/Scripts/MyPlayMaker/actions/ProgressFlag/ProgressFlagActions.cs)。在 `MyGame.Actions` 下繼承 `FsmStateAction`，沿用相近 Action 的欄位與 Inspector 標註。即時操作在 `OnEnter()` 執行並呼叫 `Finish()`。FSM 配置由使用者在 Editor 完成。
 
+### 對話手冊
+
+處理對話前，依 [協作規則](AGENTS.md#對話系統與演出文件維護) 查閱相關手冊。語法或行為有變動時，在同一次實作中更新對應文件。
+
+| 文件 | 查閱與維護內容 |
+| --- | --- |
+| [PerformanceGuide.md](Docs/Dialogue/PerformanceGuide.md) | 演出節奏、留白、分支銜接與實際對話案例 |
+| [Sequence.md](Docs/Dialogue/Sequence.md) | Sequencer 指令、排程、等待、完成訊息與 C# 實作對照 |
+| [Conditions.md](Docs/Dialogue/Conditions.md) | Lua 查詢函式、條件判斷、連線優先度與評估時機 |
+| [Script.md](Docs/Dialogue/Script.md) | Lua 寫入操作、旗標生命週期、數值變更與任務結算 |
+| [Tachie.md](Docs/Dialogue/Tachie.md) | 立繪表情、圖層、姿勢、服裝相容性與進退場 |
+| [DialogueUI.md](Docs/Dialogue/DialogueUI.md) | 字幕與選項面板、繼續按鈕、倒數、閱讀等待與動態文字 |
+
+- 以現行程式碼、資產綁定及啟用條件為準。核對 Sequencer 的參數解析與 Lua 的註冊名稱、函式簽章及實際呼叫的服務。
+- 更新語法時，同步調整索引與範例，交代用途、參數順序與型別、預設值、回傳值或完成時機、使用限制，並提供可直接套用的範例。改名或退役時，註明舊寫法是否相容及可用的替代方式。
+- 新的演出慣例經實際對話案例確認後，再寫入 `PerformanceGuide.md`，附上 Conversation Title、節點 ID 與適用情境。單次劇情安排或臨時數值只作個案說明。
+
 ## UI 多語系
 
 文字統一使用 Pixel Crushers Text Table，位置為 `Assets/Localization/MyTextTable/Common_TextTable.asset`。使用者在 Editor 維護 Key 與翻譯。
